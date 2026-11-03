@@ -1,0 +1,11 @@
+{
+  "name": "RESTORE \u0026 RENEW INSURANCE AUDITOR",
+  "description": "A Indiana Insurance compliance tool that translates restoration service technician field notes (text or verbal) into IICRC compliant terminology FOR INSURANCE PROVIDERS in an effort to increase the likelihood of Insurance picking up the most costs using advanced AI auditing and allowing for upload of insurance acceptance, and rejection documents of any type (PDF, TXT, DOCX, MD, etc.) for recursive application learning.",
+  "requestFramePermissions": [
+    "microphone",
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
