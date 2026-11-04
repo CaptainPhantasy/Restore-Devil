@@ -26,6 +26,9 @@ import {
   Loader2,
   FileText,
   Volume2,
+  DollarSign,
+  Swords,
+  ClipboardList,
 } from 'lucide-react';
 
 interface ComplianceDashboardViewProps {
@@ -441,6 +444,34 @@ const ComplianceDashboardView: React.FC<ComplianceDashboardViewProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <button
                 type="button"
+                onClick={() => onNavigate(AppMode.EMERGENCY_QUOTE)}
+                className="p-3.5 rounded-lg border border-slate-200 hover:border-slate-400 text-left transition-colors space-y-1 bg-white hover:bg-slate-50"
+              >
+                <div className="flex items-center justify-between text-xs font-bold text-slate-900">
+                  <span>Create On-Site Quote</span>
+                  <DollarSign className="w-4 h-4 text-emerald-700" />
+                </div>
+                <p className="text-xs text-slate-500">
+                  Instant estimate, deductible breakdown &amp; digital signature
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onNavigate(AppMode.DEVILS_ADVOCATE)}
+                className="p-3.5 rounded-lg border border-slate-200 hover:border-slate-400 text-left transition-colors space-y-1 bg-white hover:bg-slate-50"
+              >
+                <div className="flex items-center justify-between text-xs font-bold text-slate-900">
+                  <span>Adjuster Devil&apos;s Advocate</span>
+                  <Swords className="w-4 h-4 text-red-600" />
+                </div>
+                <p className="text-xs text-slate-500">
+                  Spar with claims reviewer &amp; get phone negotiation script
+                </p>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => onNavigate(AppMode.BATCH)}
                 className="p-3.5 rounded-lg border border-slate-200 hover:border-slate-400 text-left transition-colors space-y-1"
               >
@@ -459,11 +490,11 @@ const ComplianceDashboardView: React.FC<ComplianceDashboardViewProps> = ({
                 className="p-3.5 rounded-lg border border-slate-200 hover:border-slate-400 text-left transition-colors space-y-1"
               >
                 <div className="flex items-center justify-between text-xs font-bold text-slate-900">
-                  <span>Upload Carrier Letter</span>
+                  <span>Carrier Learning Vault</span>
                   <BookMarked className="w-4 h-4 text-amber-600" />
                 </div>
                 <p className="text-xs text-slate-500">
-                  Teach the AI from a new approval or denial
+                  {totalRulesCount} active carrier acceptance &amp; denial rules
                 </p>
               </button>
             </div>

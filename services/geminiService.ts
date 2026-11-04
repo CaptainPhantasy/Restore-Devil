@@ -1,4 +1,15 @@
-import { GroundingChunk, TranslationResult, MockAuditResult, ImageAttachment, StandardConfig, LearnedCarrierDocument } from "../types";
+import {
+  GroundingChunk,
+  TranslationResult,
+  MockAuditResult,
+  ImageAttachment,
+  StandardConfig,
+  LearnedCarrierDocument,
+  HomeownerQuote,
+  CarrierApprovalScore,
+  DevilsAdvocatePlaybook,
+  RoomIntakeItem,
+} from "../types";
 
 /**
  * Helper to consume Server-Sent Events (SSE) streams from the backend.
@@ -322,3 +333,145 @@ export function createPcmBlob(data: Float32Array): { data: string; mimeType: str
     mimeType: 'audio/pcm;rate=16000',
   };
 }
+
+/**
+ * 1. Generates an immediate on-site emergency Homeowner Quote with Xactimate price benchmarks and plain English explanation.
+ */
+export const generateOnSiteQuote = async (payload: {
+  customerName?: string;
+  propertyAddress?: string;
+  claimTitle?: string;
+  deductibleAmount?: number;
+  standardConfig?: StandardConfig;
+  notes?: string;
+  rooms?: any[];
+  learnedRules?: string[];
+}): Promise<HomeownerQuote> => {
+  const response = await fetch('/api/gemini/onsite-quote', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+
+  if (!response.ok) {
+    let errMsg = `Quote generation failed (${response.status})`;
+    try {
+      const err = await response.json();
+      if (err.error) errMsg = err.error;
+    } catch {
+      // ignore
+    }
+    throw new Error(errMsg);
+  }
+
+  return await response.json();
+};
+
+/**
+ * 2. Predicts Carrier Approval Probability Index (0-100%) and provides hardened defensive arguments.
+ */
+export const predictCarrierApprovalProbability = async (
+  quoteOrScopeText: string,
+  standardConfig?: StandardConfig,
+  learnedRules?: string[]
+): Promise<CarrierApprovalScore> => {
+  const response = await fetch('/api/gemini/carrier-approval-probability', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ quoteOrScopeText, standardConfig, learnedRules }),
+  });
+
+  if (!response.ok) {
+    let errMsg = `Carrier probability scoring failed (${response.status})`;
+    try {
+      const err = await response.json();
+      if (err.error) errMsg = err.error;
+    } catch {
+      // ignore
+    }
+    throw new Error(errMsg);
+  }
+
+  return await response.json();
+};
+
+/**
+ * 3. Generates the Adjuster Objection Playbook with Top 5 challenges & exact contractor phone scripts.
+ */
+export const generateAdjusterPlaybook = async (
+  quoteOrScopeText: string,
+  standardConfig?: StandardConfig,
+  learnedRules?: string[]
+): Promise<DevilsAdvocatePlaybook> => {
+  const response = await fetch('/api/gemini/adjuster-playbook', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ quoteOrScopeText, standardConfig, learnedRules }),
+  });
+
+  if (!response.ok) {
+    let errMsg = `Playbook generation failed (${response.status})`;
+    try {
+      const err = await response.json();
+      if (err.error) errMsg = err.error;
+    } catch {
+      // ignore
+    }
+    throw new Error(errMsg);
+  }
+
+  return await response.json();
+};
+
+/**
+ * 4. Sends a message to the Devil's Advocate Adjuster Roleplay via server-side streaming.
+ */
+export const sendDevilsAdvocateMessage = async (
+  history: { role: string; parts: { text: string }[] }[],
+  newMessage: string,
+  quoteSummary?: string,
+  onStreamChunk?: (text: string) => void,
+  standardConfig?: StandardConfig
+) => {
+  const response = await fetch('/api/gemini/devils-advocate-chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ history, newMessage, quoteSummary, standardConfig }),
+  });
+
+  return await consumeSseStream(response, onStreamChunk ? (accumulated) => onStreamChunk(accumulated) : undefined);
+};
+
+/**
+ * 5. Analyzes room-by-room damage using vision and field notes for rapid intake.
+ */
+export const analyzeRoomDamage = async (payload: {
+  roomName: string;
+  fieldNotes?: string;
+  image?: ImageAttachment;
+  standardConfig?: StandardConfig;
+}): Promise<Partial<RoomIntakeItem>> => {
+  const response = await fetch('/api/gemini/analyze-room-damage', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      roomName: payload.roomName,
+      fieldNotes: payload.fieldNotes,
+      image: payload.image ? { mimeType: payload.image.mimeType, data: payload.image.data } : undefined,
+      standardConfig: payload.standardConfig,
+    }),
+  });
+
+  if (!response.ok) {
+    let errMsg = `Room damage analysis failed (${response.status})`;
+    try {
+      const err = await response.json();
+      if (err.error) errMsg = err.error;
+    } catch {
+      // ignore
+    }
+    throw new Error(errMsg);
+  }
+
+  return await response.json();
+};

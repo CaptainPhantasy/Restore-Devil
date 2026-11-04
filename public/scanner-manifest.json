@@ -1,0 +1,17 @@
+{
+  "name": "Restore & Renew AR Room Scanner",
+  "short_name": "Room Scanner",
+  "start_url": "/room-scanner.html",
+  "display": "standalone",
+  "background_color": "#0b1120",
+  "theme_color": "#0b1120",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/assets/aistudio/IMG_0828_813c32c0.jpeg",
+      "sizes": "192x192 512x512",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
+}

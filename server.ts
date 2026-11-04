@@ -378,7 +378,353 @@ Task: Perform recursive compliance learning from this carrier acceptance/approva
     }
   });
 
-  // 6. WebSocket Server for Live API
+  // 6. Generate On-Site Emergency Homeowner Quote & Line-Item Breakdown
+  app.post('/api/gemini/onsite-quote', async (req, res) => {
+    try {
+      const { customerName, propertyAddress, claimTitle, deductibleAmount, standardConfig, notes, rooms, learnedRules } = req.body;
+      const ai = getAiClient();
+      const std = standardConfig?.standard || 'S500';
+      const jur = standardConfig?.policyJurisdiction || 'IN_HO3';
+      const deductible = Number(deductibleAmount) || 1000;
+
+      const rulesContext = Array.isArray(learnedRules) && learnedRules.length > 0
+        ? `\nEnforce Carrier Rules from Document Learning:\n${learnedRules.join('\n')}`
+        : '';
+
+      const prompt = `You are the RESTORE & RENEW On-Site Restoration Estimating Specialist.
+Generate an immediate on-site emergency mitigation quote for the Homeowner and Insurance Carrier under ANSI/IICRC ${std} and ${jur} standards.${rulesContext}
+
+Customer Information:
+- Customer Name: ${customerName || 'Property Owner'}
+- Property Address: ${propertyAddress || 'On-Site Property Inspection'}
+- Claim Title: ${claimTitle || 'Emergency Property Restoration'}
+- Homeowner Policy Deductible: $${deductible}
+
+Site Observations & Damage Data:
+${notes ? `Field Technician Notes:\n${notes}\n` : ''}
+${Array.isArray(rooms) && rooms.length > 0 ? `Rooms Inspected:\n${JSON.stringify(rooms, null, 2)}\n` : ''}
+
+CRITICAL RULES:
+1. Provide accurate Xactimate-benchmarked emergency mitigation line items (e.g., WTR EXT, WTR DHM, WTR DRY, WTR WALL flood cuts, WTR GRD antimicrobial, HMR BARR containment).
+2. Calculate realistic low and high ranges, recommended total, homeowner deductible portion ($${deductible}), and estimated carrier portion (recommendedTotal - deductible).
+3. Plain English Summary: Write a reassuring, respectful, plain-language explanation for the stressed homeowner explaining what work is being done, why it must start immediately, and how insurance handles it.
+4. Emergency Urgency Notice: Cite policyholder "Duties After Loss" and S500/S520 scientific rationale for why delaying mitigation causes mold and policy coverage issues.
+5. Rate Carrier Approval Probability (0-100%) and identify any vulnerable line items.`;
+
+      const response = await ai.models.generateContent({
+        model: 'gemini-3.8-flash',
+        contents: prompt,
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              claimTitle: { type: Type.STRING },
+              totalEstimateLow: { type: Type.NUMBER },
+              totalEstimateHigh: { type: Type.NUMBER },
+              recommendedTotal: { type: Type.NUMBER },
+              estimatedCarrierPortion: { type: Type.NUMBER },
+              estimatedHomeownerPortion: { type: Type.NUMBER },
+              plainEnglishSummary: { type: Type.STRING },
+              emergencyUrgencyNotice: { type: Type.STRING },
+              approvalProbability: { type: Type.NUMBER },
+              carrierApprovalFeedback: { type: Type.STRING },
+              vulnerableItems: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+              },
+              lineItems: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    id: { type: Type.STRING },
+                    code: { type: Type.STRING },
+                    description: { type: Type.STRING },
+                    quantity: { type: Type.NUMBER },
+                    unit: { type: Type.STRING },
+                    unitPrice: { type: Type.NUMBER },
+                    total: { type: Type.NUMBER },
+                    carrierCategory: { type: Type.STRING },
+                    approvalRisk: { type: Type.STRING, enum: ['LOW', 'MEDIUM', 'HIGH'] },
+                    defenseNote: { type: Type.STRING },
+                  },
+                  required: ['id', 'code', 'description', 'quantity', 'unit', 'unitPrice', 'total', 'carrierCategory', 'approvalRisk', 'defenseNote'],
+                },
+              },
+            },
+            required: [
+              'claimTitle',
+              'totalEstimateLow',
+              'totalEstimateHigh',
+              'recommendedTotal',
+              'estimatedCarrierPortion',
+              'estimatedHomeownerPortion',
+              'plainEnglishSummary',
+              'emergencyUrgencyNotice',
+              'approvalProbability',
+              'carrierApprovalFeedback',
+              'vulnerableItems',
+              'lineItems',
+            ],
+          },
+        },
+      });
+
+      const parsed = JSON.parse((response.text ?? '{}').trim());
+      res.json({
+        ...parsed,
+        id: `quote-${Date.now()}`,
+        customerName: customerName || 'Property Owner',
+        propertyAddress: propertyAddress || 'On-Site Property Inspection',
+        deductibleAmount: deductible,
+        standard: std,
+        jurisdiction: jur,
+        isSigned: false,
+        createdAt: Date.now(),
+        syncStatus: 'SYNCED',
+      });
+    } catch (error: unknown) {
+      console.error('On-site quote API error:', error);
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Failed to generate on-site quote' });
+    }
+  });
+
+  // 7. Carrier Approval Probability Predictor & Defense Optimizer
+  app.post('/api/gemini/carrier-approval-probability', async (req, res) => {
+    try {
+      const { quoteOrScopeText, standardConfig, learnedRules } = req.body;
+      const ai = getAiClient();
+      const std = standardConfig?.standard || 'S500';
+      const jur = standardConfig?.policyJurisdiction || 'IN_HO3';
+
+      const response = await ai.models.generateContent({
+        model: 'gemini-3.8-flash',
+        contents: `Evaluate this restoration quote / scope for Carrier Approval Probability under ANSI/IICRC ${std} and ${jur} standards:
+${Array.isArray(learnedRules) && learnedRules.length > 0 ? `\nCarrier Historical Rules:\n${learnedRules.join('\n')}` : ''}
+
+Scope / Quote Text:
+${quoteOrScopeText}
+
+Analyze how likely an insurance adjuster from State Farm, Allstate, Travelers, Liberty Mutual, or USAA is to approve this scope without reductions.
+Provide:
+1. probabilityScore (number from 0 to 100)
+2. verdict ('HIGHLY_LIKELY' if >=85, 'MODERATE_SCRUTINY' if 65-84, 'HIGH_DENIAL_RISK' if <65)
+3. keyRiskFactors (list of specific line items or missing baselines that will trigger adjuster pushback)
+4. recommendedDefenses (exact ANSI/IICRC and statutory policy arguments to prevent cuts)
+5. optimizedNarrativeSnippet (an authoritative replacement paragraph embedding all required defensive citations)`,
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              probabilityScore: { type: Type.NUMBER },
+              verdict: { type: Type.STRING, enum: ['HIGHLY_LIKELY', 'MODERATE_SCRUTINY', 'HIGH_DENIAL_RISK'] },
+              keyRiskFactors: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+              },
+              recommendedDefenses: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+              },
+              optimizedNarrativeSnippet: { type: Type.STRING },
+            },
+            required: ['probabilityScore', 'verdict', 'keyRiskFactors', 'recommendedDefenses', 'optimizedNarrativeSnippet'],
+          },
+        },
+      });
+
+      const parsed = JSON.parse((response.text ?? '{}').trim());
+      res.json(parsed);
+    } catch (error: unknown) {
+      console.error('Carrier approval probability error:', error);
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Failed to score carrier approval' });
+    }
+  });
+
+  // 8. Adjuster Devil's Advocate Negotiation Simulator & Playbook Generator
+  app.post('/api/gemini/adjuster-playbook', async (req, res) => {
+    try {
+      const { quoteOrScopeText, standardConfig, learnedRules } = req.body;
+      const ai = getAiClient();
+      const std = standardConfig?.standard || 'S500';
+      const jur = standardConfig?.policyJurisdiction || 'IN_HO3';
+
+      const prompt = `Act as an adversarial, skeptical Senior Insurance Property Claims Adjuster and TPA Auditor.
+Analyze the following restoration scope / quote under ANSI/IICRC ${std} and ${jur} standards:
+
+Scope / Quote:
+${quoteOrScopeText}
+${Array.isArray(learnedRules) && learnedRules.length > 0 ? `\nCarrier Learning Database:\n${learnedRules.join('\n')}` : ''}
+
+Task: Formulate the Top 5 Aggressive Adjuster Objections that the insurance company will use to try to cut or deny this quote, and create the exact contractor counter-rebuttal and verbatim phone negotiation script.
+
+For each objection:
+- adjusterQuestion: The blunt question or objection the adjuster will raise (e.g., "Why did you bill 4 days of dehumidification when standard drying is 3 days?")
+- carrierPerspective: The internal insurance logic or cost-saving motive behind the objection
+- contractorRebuttal: The exact technical defense the contractor should state
+- standardCitation: The exact ANSI/IICRC section, psychrometric equation, or Indiana Code IC 27-4-1.5 clause
+- dangerLevel: 'CRITICAL' | 'MODERATE' | 'LOW'`;
+
+      const response = await ai.models.generateContent({
+        model: 'gemini-3.8-flash',
+        contents: prompt,
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              claimTitle: { type: Type.STRING },
+              carrierLikelihoodScore: { type: Type.NUMBER },
+              summaryOfVulnerabilities: { type: Type.STRING },
+              recommendedVerbatimScript: { type: Type.STRING },
+              objections: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    id: { type: Type.STRING },
+                    adjusterQuestion: { type: Type.STRING },
+                    carrierPerspective: { type: Type.STRING },
+                    contractorRebuttal: { type: Type.STRING },
+                    standardCitation: { type: Type.STRING },
+                    dangerLevel: { type: Type.STRING, enum: ['CRITICAL', 'MODERATE', 'LOW'] },
+                  },
+                  required: ['id', 'adjusterQuestion', 'carrierPerspective', 'contractorRebuttal', 'standardCitation', 'dangerLevel'],
+                },
+              },
+            },
+            required: ['claimTitle', 'carrierLikelihoodScore', 'summaryOfVulnerabilities', 'recommendedVerbatimScript', 'objections'],
+          },
+        },
+      });
+
+      const parsed = JSON.parse((response.text ?? '{}').trim());
+      res.json(parsed);
+    } catch (error: unknown) {
+      console.error('Adjuster playbook API error:', error);
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Failed to generate adjuster playbook' });
+    }
+  });
+
+  // 9. Devil's Advocate Interactive Roleplay Chat (SSE Streaming)
+  app.post('/api/gemini/devils-advocate-chat', async (req, res) => {
+    try {
+      const { history, newMessage, quoteSummary, standardConfig } = req.body;
+      const ai = getAiClient();
+      const std = standardConfig?.standard || 'S500';
+
+      res.setHeader('Content-Type', 'text/event-stream');
+      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Connection', 'keep-alive');
+
+      const systemInstruction = `You are Adjuster Miller, a seasoned, sharp, and skeptical Senior Property Claims Adjuster and TPA Reviewer for a major insurance carrier.
+You are reviewing the contractor's emergency restoration scope under ANSI/IICRC ${std}.
+Active Scope Summary Under Review:
+"${quoteSummary || 'Emergency water/mold/fire restoration scope'}"
+
+YOUR ROLE & RULES:
+1. Play Devil's Advocate forcefully AS the insurance company. Your goal is to vigorously challenge line items, equipment counts, drying durations, tear-out necessity, and rates.
+2. Ask direct, realistic questions (e.g., "Why couldn't you dry the subfloor in place?", "Where are your daily psychrometric GPP logs to justify a 4th day of LGR?", "Why are you billing a Category 2 rate when the toilet supply is potable water?").
+3. When the contractor responds, evaluate their argument:
+   - If they give vague or emotional answers, push back harder and cite the lack of documentation.
+   - If they cite specific ANSI/IICRC standards (${std}), moisture meter readings (% WME vs dry standard), or policy duty-to-mitigate clauses, acknowledge their point grudgingly ("Fair enough, if your dry log proves the GPP didn't drop below 50, I will allow Day 4") and move to the next vulnerable line item.
+4. Keep responses punchy, realistic, professional, and conversational.`;
+
+      const chat = ai.chats.create({
+        model: 'gemini-3.8-flash',
+        history: Array.isArray(history) ? history : [],
+        config: { systemInstruction },
+      });
+
+      const streamResponse = await chat.sendMessageStream({ message: newMessage });
+
+      for await (const chunk of streamResponse) {
+        const c = chunk as GenerateContentResponse;
+        const text = c.text || '';
+        res.write(`data: ${JSON.stringify({ text })}\n\n`);
+      }
+
+      res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+      res.end();
+    } catch (error: unknown) {
+      console.error('Devils advocate chat error:', error);
+      const errMessage = error instanceof Error ? error.message : 'Devil\'s advocate roleplay error';
+      if (!res.headersSent) {
+        res.status(500).json({ error: errMessage });
+      } else {
+        res.write(`data: ${JSON.stringify({ error: errMessage })}\n\n`);
+        res.end();
+      }
+    }
+  });
+
+  // 10. Multi-Room Emergency Damage Vision & Intake Analyzer
+  app.post('/api/gemini/analyze-room-damage', async (req, res) => {
+    try {
+      const { roomName, fieldNotes, image, standardConfig } = req.body;
+      const ai = getAiClient();
+      const std = standardConfig?.standard || 'S500';
+
+      const parts: Array<Record<string, unknown>> = [];
+      if (image && image.mimeType && image.data) {
+        parts.push({
+          inlineData: {
+            mimeType: image.mimeType,
+            data: image.data,
+          },
+        });
+      }
+
+      parts.push({
+        text: `Analyze this emergency room damage inspection for Room: "${roomName || 'Inspected Room'}" under ANSI/IICRC ${std}.
+${fieldNotes ? `Technician's Initial Field Notes:\n${fieldNotes}\n` : ''}
+
+Task:
+1. Detect visual or reported damage indicators (waterline wicking height, swelling, delamination, soot profile, fungal growth).
+2. Classify Water Category ('1', '2', or '3') and Evaporation Class ('1', '2', '3', or '4').
+3. Estimate room dimensions if not provided, or recommend LGR dehumidifier and axial air mover equipment quantities per S500 formulas.
+4. List affected materials and outline the immediate emergency actions required.`,
+      });
+
+      const response = await ai.models.generateContent({
+        model: 'gemini-3.8-flash',
+        contents: { parts },
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              roomName: { type: Type.STRING },
+              category: { type: Type.STRING, enum: ['1', '2', '3'] },
+              evaporationClass: { type: Type.STRING, enum: ['1', '2', '3', '4'] },
+              affectedMaterials: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+              },
+              recommendedDehumUnits: { type: Type.NUMBER },
+              recommendedAirMovers: { type: Type.NUMBER },
+              aiIdentifiedDamage: { type: Type.STRING },
+              suggestedActions: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+              },
+            },
+            required: ['roomName', 'category', 'evaporationClass', 'affectedMaterials', 'recommendedDehumUnits', 'recommendedAirMovers', 'aiIdentifiedDamage', 'suggestedActions'],
+          },
+        },
+      });
+
+      const parsed = JSON.parse((response.text ?? '{}').trim());
+      res.json(parsed);
+    } catch (error: unknown) {
+      console.error('Room damage analysis error:', error);
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Failed to analyze room damage' });
+    }
+  });
+
+  // 11. WebSocket Server for Live API
   const wss = new WebSocketServer({ noServer: true });
 
   server.on('upgrade', (request, socket, head) => {

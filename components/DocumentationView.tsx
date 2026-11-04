@@ -245,6 +245,56 @@ const DocumentationView: React.FC = () => {
                 Use the <strong>S500 Equipment Calculator</strong> in the Scope Translator to calculate required LGR Dehumidifier PPD capacity and Axial Air Mover counts from room Length, Width, Height, and Evaporation Class (1–4). Use <strong>Live Voice</strong> for hands-free conversational consultation or a step-by-step Guided Scope Interview on-site.
               </p>
             </div>
+
+            <div className="space-y-2 pt-4 border-t border-slate-100">
+              <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                <span className="text-xs font-mono font-bold bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded">HIGH-ROI</span>
+                <span>6. On-Site Emergency Homeowner Quote &amp; Digital Work Authorization</span>
+              </h3>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Homeowners in an emergency require instant price clarity, policy deductible breakdowns, and calm plain-language explanations. The <strong>On-Site Quote</strong> module calculates Xactimate-aligned emergency line items, separates emergency mitigation from future dwelling rebuilds, and provides an on-screen <strong>Digital Signature Pad</strong> for the homeowner to authorize immediate emergency restoration on-site before you leave the property. Works 100% offline.
+              </p>
+            </div>
+
+            <div className="space-y-2 pt-4 border-t border-slate-100">
+              <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                <span className="text-xs font-mono font-bold bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded">HIGH-ROI</span>
+                <span>7. Carrier Approval Probability Predictor &amp; Defense Optimizer</span>
+              </h3>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Pre-screens emergency quotes against carrier scrutiny benchmarks (State Farm, Allstate, Travelers, USAA). Computes an <strong>Approval Probability Index (0-100%)</strong>, flags vulnerable line items (e.g., equipment days without daily psychrometric dry logs, flood cuts without moisture mapping), and offers a 1-click <strong>Auto-Inject Statutory Defenses</strong> feature embedding Indiana Code IC 27-4-1.5 and ANSI/IICRC citations directly into the quote.
+              </p>
+            </div>
+
+            <div className="space-y-2 pt-4 border-t border-slate-100">
+              <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                <span className="text-xs font-mono font-bold bg-red-100 text-red-900 px-1.5 py-0.5 rounded">HIGH-ROI</span>
+                <span>8. Insurance Adjuster &ldquo;Devil&apos;s Advocate&rdquo; Negotiation Simulator &amp; Playbook</span>
+              </h3>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Plays devil&apos;s advocate AS the insurance company. Features two complementary modes: (1) <strong>Objection Playbook</strong> generating the Top 5 likely adjuster challenges with the carrier&apos;s hidden cost-reduction motive and the winning contractor rebuttal, accompanied by a <strong>Word-for-Word Phone Negotiation Script</strong> for contractor calls; and (2) <strong>Adjuster Sparring Chat</strong> where contractors can roleplay against adversarial &ldquo;Adjuster Miller&rdquo; in real time to practice technical defenses.
+              </p>
+            </div>
+
+            <div className="space-y-2 pt-4 border-t border-slate-100">
+              <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                <span className="text-xs font-mono font-bold bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded">HIGH-ROI</span>
+                <span>9. Rapid Emergency Multi-Room Site Intake &amp; Moisture Logger</span>
+              </h3>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Built for noisy, chaotic emergency disaster scenes. Capture room dimensions, pin-meter moisture readings (% WME affected vs. unaffected dry baseline), and material tags across multiple rooms in seconds. Attach room photos for automatic AI visual damage detection, and convert all rooms into a homeowner quote or scope translation in one click.
+              </p>
+            </div>
+
+            <div className="space-y-2 pt-4 border-t border-slate-100">
+              <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                <span className="text-xs font-mono font-bold bg-emerald-100 text-emerald-900 px-1.5 py-0.5 rounded">HIGH-ROI</span>
+                <span>10. Offline Sync Center &amp; Local Storage Vault</span>
+              </h3>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Guarantees zero downtime when operating in basements or rural areas with no cellular signal. The header widget indicates live sync status (<code>Synced</code>, <code>Offline</code>, <code>Syncing</code>). Quoting, psychrometric equipment sizing, and digital signatures run entirely in device memory, and automatically synchronize with AI carrier auditing when signal returns. Includes a simulation mode to test offline resilience.
+              </p>
+            </div>
           </div>
         </div>
       )}

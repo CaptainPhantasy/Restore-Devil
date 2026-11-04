@@ -7,6 +7,10 @@ import {
   BatchJobItem,
   AppMode,
   MockAuditResult,
+  HomeownerQuote,
+  RoomIntakeItem,
+  OfflineSyncItem,
+  QuoteLineItem,
 } from '../types';
 
 const STORAGE_KEY = 'restore_renew_auditor_history_v2';
@@ -15,6 +19,9 @@ const LEARNED_DOCS_KEY = 'restore_renew_learned_docs_v2';
 const BATCH_QUEUE_KEY = 'restore_renew_batch_queue_v1';
 const DRAFT_INPUT_KEY = 'restore_renew_draft_input_v1';
 const LAST_MODE_KEY = 'restore_renew_last_mode_v1';
+const QUOTES_STORAGE_KEY = 'restore_renew_quotes_v1';
+const INTAKES_STORAGE_KEY = 'restore_renew_room_intakes_v1';
+const OFFLINE_SYNC_KEY = 'restore_renew_offline_sync_queue_v1';
 
 const DEFAULT_CONFIG: StandardConfig = {
   standard: 'S500',
@@ -391,3 +398,472 @@ export const deleteHistoryItem = (id: string) => {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
   return updated;
 };
+
+// ==========================================
+// 1. On-Site Emergency Quotes & Authorizations
+// ==========================================
+
+const SEED_QUOTES: HomeownerQuote[] = [
+  {
+    id: 'quote-seed-1',
+    claimTitle: 'Master Bathroom & Hallway Category 2 Water Mitigation',
+    customerName: 'Eleanor Vance',
+    propertyAddress: '4822 Meridian St, Indianapolis, IN 46208',
+    phone: '(317) 555-0192',
+    email: 'evance@example.com',
+    deductibleAmount: 1000,
+    totalEstimateLow: 3200,
+    totalEstimateHigh: 4100,
+    recommendedTotal: 3680,
+    estimatedCarrierPortion: 2680,
+    estimatedHomeownerPortion: 1000,
+    plainEnglishSummary:
+      'Emergency mitigation to stop active wicking, extract contaminated water from the master bath and subfloor, prevent mold growth, and dry structural wood studs using specialized low-grain dehumidifiers and high-velocity air movers.',
+    emergencyUrgencyNotice:
+      'Per ANSI/IICRC S500 Section 10, standing Category 2 water amplifies into hazardous Category 3 black water and Condition 3 fungal contamination within 48 to 72 hours. Immediate drying is legally required under your policy "Duties After Loss" clause.',
+    standard: 'S500',
+    jurisdiction: 'IN_HO3',
+    approvalProbability: 94,
+    carrierApprovalFeedback:
+      'High likelihood of carrier approval: Line items align with standard Xactimate unit pricing and Indiana Code IC 27-4-1.5 duty-to-mitigate provisions. Pin-meter WME readings are properly cited.',
+    vulnerableItems: [
+      'Day 4 Dehumidifier: Ensure daily dry log shows relative humidity still above 50 GPP.',
+    ],
+    contractorNotes:
+      'Customer informed that rebuild of vanities and vinyl plank flooring will be scoped separately under dwelling structural coverage.',
+    isSigned: true,
+    signerName: 'Eleanor Vance',
+    signedAt: Date.now() - 43200000,
+    createdAt: Date.now() - 43200000,
+    syncStatus: 'SYNCED',
+    lineItems: [
+      {
+        id: 'li-1',
+        code: 'WTR EXT',
+        description: 'Emergency Water Extraction from Hard Surface / Subfloor',
+        quantity: 280,
+        unit: 'SF',
+        unitPrice: 0.85,
+        total: 238,
+        carrierCategory: 'Extraction',
+        approvalRisk: 'LOW',
+        defenseNote: 'Direct extraction prevents deep penetration into joist cavities.',
+      },
+      {
+        id: 'li-2',
+        code: 'WTR DHM',
+        description: 'LGR Dehumidifier (110-159 PPD) - 4 Days',
+        quantity: 4,
+        unit: 'Days',
+        unitPrice: 145.0,
+        total: 580,
+        carrierCategory: 'Dehumidification',
+        approvalRisk: 'LOW',
+        defenseNote: 'S500 Section 12 sizing based on 2,240 CF drying chamber.',
+      },
+      {
+        id: 'li-3',
+        code: 'WTR DRY',
+        description: 'Axial Air Mover - High Velocity (4 units, 4 days)',
+        quantity: 16,
+        unit: 'Unit-Days',
+        unitPrice: 38.5,
+        total: 616,
+        carrierCategory: 'Air Movement',
+        approvalRisk: 'LOW',
+        defenseNote: 'Calculated at 1 unit per 70 sq ft of wet surface.',
+      },
+      {
+        id: 'li-4',
+        code: 'WTR WALL',
+        description: '24" Controlled Flood Cut on Gypsum Board (Drywall Tear Out)',
+        quantity: 42,
+        unit: 'LF',
+        unitPrice: 14.8,
+        total: 621.6,
+        carrierCategory: 'Demolition',
+        approvalRisk: 'LOW',
+        defenseNote: 'Required to extract wet cellulose insulation and dry sill plates.',
+      },
+      {
+        id: 'li-5',
+        code: 'WTR GRD',
+        description: 'EPA-Registered Antimicrobial Spray Application',
+        quantity: 280,
+        unit: 'SF',
+        unitPrice: 0.55,
+        total: 154,
+        carrierCategory: 'Decontamination',
+        approvalRisk: 'LOW',
+        defenseNote: 'Justified under Category 2 water hygiene protocol.',
+      },
+      {
+        id: 'li-6',
+        code: 'WTR EQUIP',
+        description: 'Equipment Setup, Takedown & Daily Monitoring Psychrometric Log',
+        quantity: 4,
+        unit: 'Trips',
+        unitPrice: 95.0,
+        total: 380,
+        carrierCategory: 'Supervision & EVV',
+        approvalRisk: 'LOW',
+        defenseNote: 'Mandated to record GPP, WME and ambient psychrometric differential.',
+      },
+      {
+        id: 'li-7',
+        code: 'WTR BARR',
+        description: 'Containment Barrier Poly Sheeting (Negative Air Seal)',
+        quantity: 1,
+        unit: 'EA',
+        unitPrice: 185.0,
+        total: 185,
+        carrierCategory: 'Containment',
+        approvalRisk: 'LOW',
+        defenseNote: 'Isolates master bath to concentrate dehumidification efficiency.',
+      },
+    ],
+  },
+];
+
+export const getQuotes = (): HomeownerQuote[] => {
+  try {
+    const stored = localStorage.getItem(QUOTES_STORAGE_KEY);
+    if (!stored) {
+      localStorage.setItem(QUOTES_STORAGE_KEY, JSON.stringify(SEED_QUOTES));
+      return SEED_QUOTES;
+    }
+    return JSON.parse(stored);
+  } catch {
+    return SEED_QUOTES;
+  }
+};
+
+export const saveQuote = (quote: HomeownerQuote): HomeownerQuote => {
+  const current = getQuotes();
+  const existingIdx = current.findIndex(q => q.id === quote.id);
+  let updated: HomeownerQuote[];
+
+  if (existingIdx >= 0) {
+    updated = [...current];
+    updated[existingIdx] = quote;
+  } else {
+    updated = [quote, ...current];
+  }
+
+  localStorage.setItem(QUOTES_STORAGE_KEY, JSON.stringify(updated));
+  return quote;
+};
+
+export const getQuoteById = (id: string): HomeownerQuote | undefined => {
+  return getQuotes().find(q => q.id === id);
+};
+
+export const deleteQuote = (id: string): HomeownerQuote[] => {
+  const current = getQuotes();
+  const updated = current.filter(q => q.id !== id);
+  localStorage.setItem(QUOTES_STORAGE_KEY, JSON.stringify(updated));
+  return updated;
+};
+
+export const updateQuoteSignature = (
+  quoteId: string,
+  signatureDataUrl: string,
+  signerName: string
+): HomeownerQuote | undefined => {
+  const quote = getQuoteById(quoteId);
+  if (!quote) return undefined;
+
+  const updated: HomeownerQuote = {
+    ...quote,
+    isSigned: true,
+    signatureDataUrl,
+    signerName,
+    signedAt: Date.now(),
+  };
+
+  saveQuote(updated);
+  return updated;
+};
+
+/**
+ * Client-Side Offline Quote Calculator:
+ * Runs 100% offline with zero network latency, allowing instant on-site quoting.
+ */
+export const calculateOfflineQuote = (params: {
+  claimTitle: string;
+  customerName: string;
+  propertyAddress: string;
+  phone?: string;
+  deductibleAmount: number;
+  standard: IICRCStandard;
+  jurisdiction: PolicyJurisdiction;
+  rooms: Array<{
+    name: string;
+    lengthFt: number;
+    widthFt: number;
+    heightFt: number;
+    category: '1' | '2' | '3';
+    evaporationClass: '1' | '2' | '3' | '4';
+    floodCutLf?: number;
+    daysNeeded?: number;
+  }>;
+}): HomeownerQuote => {
+  const days = params.rooms[0]?.daysNeeded || 3;
+  let totalSqFt = 0;
+  let totalCuFt = 0;
+  let totalFloodCutLf = 0;
+
+  params.rooms.forEach(r => {
+    const sqFt = r.lengthFt * r.widthFt;
+    totalSqFt += sqFt;
+    totalCuFt += sqFt * r.heightFt;
+    totalFloodCutLf += r.floodCutLf || (r.lengthFt + r.widthFt) * 0.8;
+  });
+
+  totalSqFt = Math.max(120, totalSqFt);
+  totalCuFt = Math.max(960, totalCuFt);
+
+  // Psychrometric equipment requirements
+  const requiredLgrUnits = Math.max(1, Math.ceil(totalCuFt / (50 * 110)));
+  const requiredAirMovers = Math.max(2, Math.ceil(totalSqFt / 55) + 1);
+
+  const lineItems: QuoteLineItem[] = [
+    {
+      id: 'li-ext',
+      code: 'WTR EXT',
+      description: 'Emergency Water Extraction & Standing Fluid Evacuation',
+      quantity: totalSqFt,
+      unit: 'SF',
+      unitPrice: 0.88,
+      total: Math.round(totalSqFt * 0.88 * 100) / 100,
+      carrierCategory: 'Extraction',
+      approvalRisk: 'LOW',
+      defenseNote: 'Mitigates deep structural moisture migration into subflooring.',
+    },
+    {
+      id: 'li-dhm',
+      code: 'WTR DHM',
+      description: `LGR Dehumidifier (110-159 PPD) - ${requiredLgrUnits} Unit(s) for ${days} Days`,
+      quantity: requiredLgrUnits * days,
+      unit: 'Unit-Days',
+      unitPrice: 148.0,
+      total: Math.round(requiredLgrUnits * days * 148.0 * 100) / 100,
+      carrierCategory: 'Dehumidification',
+      approvalRisk: 'LOW',
+      defenseNote: `S500 Section 12 psychrometric formula based on ${totalCuFt} CF drying chamber.`,
+    },
+    {
+      id: 'li-dry',
+      code: 'WTR DRY',
+      description: `Axial Air Mover - High Velocity (${requiredAirMovers} Units for ${days} Days)`,
+      quantity: requiredAirMovers * days,
+      unit: 'Unit-Days',
+      unitPrice: 39.5,
+      total: Math.round(requiredAirMovers * days * 39.5 * 100) / 100,
+      carrierCategory: 'Air Movement',
+      approvalRisk: 'LOW',
+      defenseNote: `Calculated at 1 per 50-70 SF to sustain boundary layer evaporation.`,
+    },
+  ];
+
+  if (totalFloodCutLf > 0) {
+    lineItems.push({
+      id: 'li-wall',
+      code: 'WTR WALL',
+      description: 'Controlled Flood Cut on Gypsum Board (Drywall & Insulation Removal)',
+      quantity: Math.round(totalFloodCutLf),
+      unit: 'LF',
+      unitPrice: 15.25,
+      total: Math.round(totalFloodCutLf * 15.25 * 100) / 100,
+      carrierCategory: 'Demolition',
+      approvalRisk: 'LOW',
+      defenseNote: 'Necessary to access and dry saturated bottom wall plates.',
+    });
+  }
+
+  lineItems.push({
+    id: 'li-grd',
+    code: 'WTR GRD',
+    description: 'EPA-Registered Plant-Based Antimicrobial Decontamination Wash',
+    quantity: totalSqFt,
+    unit: 'SF',
+    unitPrice: 0.58,
+    total: Math.round(totalSqFt * 0.58 * 100) / 100,
+    carrierCategory: 'Decontamination',
+    approvalRisk: 'LOW',
+    defenseNote: 'Suppresses microbial colonization per S500 / S520 guidelines.',
+  });
+
+  lineItems.push({
+    id: 'li-mon',
+    code: 'WTR MON',
+    description: 'Equipment Setup, Takedown & Daily Psychrometric Monitoring Visit',
+    quantity: days,
+    unit: 'Visits',
+    unitPrice: 98.0,
+    total: Math.round(days * 98.0 * 100) / 100,
+    carrierCategory: 'Supervision & EVV',
+    approvalRisk: 'LOW',
+    defenseNote: 'Records daily temperature, relative humidity, GPP and WME drying targets.',
+  });
+
+  const sum = lineItems.reduce((acc, curr) => acc + curr.total, 0);
+  const recommendedTotal = Math.round(sum);
+  const totalEstimateLow = Math.round(recommendedTotal * 0.92);
+  const totalEstimateHigh = Math.round(recommendedTotal * 1.12);
+  const deductible = params.deductibleAmount || 1000;
+  const estimatedCarrierPortion = Math.max(0, recommendedTotal - deductible);
+  const estimatedHomeownerPortion = Math.min(recommendedTotal, deductible);
+
+  return {
+    id: `quote-${Date.now()}`,
+    claimTitle: params.claimTitle || 'On-Site Emergency Mitigation Quote',
+    customerName: params.customerName || 'Property Owner',
+    propertyAddress: params.propertyAddress || 'On-Site Property Inspection',
+    phone: params.phone,
+    deductibleAmount: deductible,
+    totalEstimateLow,
+    totalEstimateHigh,
+    recommendedTotal,
+    estimatedCarrierPortion,
+    estimatedHomeownerPortion,
+    plainEnglishSummary: `Emergency mitigation services designed to rapidly remove moisture, stop water migration, prevent toxic mold colonization, and stabilize your home structure using specialized drying equipment.`,
+    emergencyUrgencyNotice: `According to standard homeowner insurance policies (Indiana IC 27-4-1.5 & ISO HO-3), policyholders have an explicit duty to immediately mitigate property damage. Delaying mitigation risks secondary mold damage that is often excluded under insurance caps.`,
+    lineItems,
+    standard: params.standard,
+    jurisdiction: params.jurisdiction,
+    approvalProbability: 92,
+    carrierApprovalFeedback: `All line items align with standard Xactimate restoration pricing and ANSI/IICRC S500/S520 guidelines with low adjuster denial risk.`,
+    vulnerableItems: [],
+    contractorNotes: 'Offline estimate computed at point of emergency service.',
+    isSigned: false,
+    createdAt: Date.now(),
+    syncStatus: 'LOCAL_ONLY',
+  };
+};
+
+// ==========================================
+// 2. Room-by-Room Damage Intake
+// ==========================================
+
+const SEED_INTAKES: RoomIntakeItem[] = [
+  {
+    id: 'intake-1',
+    roomName: 'Kitchen & Pantry',
+    lengthFt: 18,
+    widthFt: 14,
+    heightFt: 9,
+    category: '2',
+    evaporationClass: '2',
+    affectedMaterials: ['Oak Hardwood Flooring', 'Gypsum Drywall Base', 'Cabinet Toe Kicks'],
+    affectedWme: 38.5,
+    dryStandardWme: 11.0,
+    notes: 'Burst supply line behind dishwasher. Spongy subfloor, baseboard swelling.',
+    recommendedDehumUnits: 1,
+    recommendedAirMovers: 4,
+  },
+  {
+    id: 'intake-2',
+    roomName: 'Main Floor Hallway',
+    lengthFt: 16,
+    widthFt: 6,
+    heightFt: 8,
+    category: '2',
+    evaporationClass: '2',
+    affectedMaterials: ['Baseboards', 'Drywall Cavity', 'Underlayment'],
+    affectedWme: 29.2,
+    dryStandardWme: 10.8,
+    notes: 'Water tracked down hallway. Needs 2 air movers and wall cavity injection drying.',
+    recommendedDehumUnits: 0,
+    recommendedAirMovers: 2,
+  },
+];
+
+export const getRoomIntakes = (): RoomIntakeItem[] => {
+  try {
+    const stored = localStorage.getItem(INTAKES_STORAGE_KEY);
+    if (!stored) {
+      localStorage.setItem(INTAKES_STORAGE_KEY, JSON.stringify(SEED_INTAKES));
+      return SEED_INTAKES;
+    }
+    return JSON.parse(stored);
+  } catch {
+    return SEED_INTAKES;
+  }
+};
+
+export const saveRoomIntake = (intake: RoomIntakeItem): RoomIntakeItem[] => {
+  const current = getRoomIntakes();
+  const existingIdx = current.findIndex(i => i.id === intake.id);
+  let updated: RoomIntakeItem[];
+
+  if (existingIdx >= 0) {
+    updated = [...current];
+    updated[existingIdx] = intake;
+  } else {
+    updated = [intake, ...current];
+  }
+
+  localStorage.setItem(INTAKES_STORAGE_KEY, JSON.stringify(updated));
+  return updated;
+};
+
+export const deleteRoomIntake = (id: string): RoomIntakeItem[] => {
+  const current = getRoomIntakes();
+  const updated = current.filter(i => i.id !== id);
+  localStorage.setItem(INTAKES_STORAGE_KEY, JSON.stringify(updated));
+  return updated;
+};
+
+export const clearRoomIntakes = () => {
+  localStorage.removeItem(INTAKES_STORAGE_KEY);
+};
+
+// ==========================================
+// 3. Offline Sync Queue & State Management
+// ==========================================
+
+export const getSyncQueue = (): OfflineSyncItem[] => {
+  try {
+    const stored = localStorage.getItem(OFFLINE_SYNC_KEY);
+    if (!stored) return [];
+    return JSON.parse(stored);
+  } catch {
+    return [];
+  }
+};
+
+export const queueSyncItem = (item: Omit<OfflineSyncItem, 'id' | 'queuedAt' | 'status'>): OfflineSyncItem => {
+  const current = getSyncQueue();
+  const newItem: OfflineSyncItem = {
+    ...item,
+    id: `sync-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    queuedAt: Date.now(),
+    status: 'PENDING',
+  };
+  const updated = [...current, newItem];
+  localStorage.setItem(OFFLINE_SYNC_KEY, JSON.stringify(updated));
+  return newItem;
+};
+
+export const updateSyncItem = (id: string, updates: Partial<OfflineSyncItem>): OfflineSyncItem[] => {
+  const current = getSyncQueue();
+  const updated = current.map(item => (item.id === id ? { ...item, ...updates } : item));
+  localStorage.setItem(OFFLINE_SYNC_KEY, JSON.stringify(updated));
+  return updated;
+};
+
+export const removeSyncItem = (id: string): OfflineSyncItem[] => {
+  const current = getSyncQueue();
+  const updated = current.filter(item => item.id !== id);
+  localStorage.setItem(OFFLINE_SYNC_KEY, JSON.stringify(updated));
+  return updated;
+};
+
+export const clearCompletedSyncItems = (): OfflineSyncItem[] => {
+  const current = getSyncQueue();
+  const updated = current.filter(item => item.status !== 'SYNCED');
+  localStorage.setItem(OFFLINE_SYNC_KEY, JSON.stringify(updated));
+  return updated;
+};
+

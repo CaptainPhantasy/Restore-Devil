@@ -43,6 +43,8 @@ import {
   BookMarked,
   Volume2,
   VolumeX,
+  DollarSign,
+  Swords,
 } from 'lucide-react';
 
 const RESTORATION_HINTS: Array<{
@@ -122,6 +124,8 @@ interface TranslatorViewProps {
   onOpenVault?: () => void;
   onOpenBatch?: () => void;
   onOpenDashboard?: () => void;
+  onOpenQuote?: (notes?: string) => void;
+  onOpenDevilsAdvocate?: (scopeText?: string) => void;
 }
 
 const TranslatorView: React.FC<TranslatorViewProps> = ({
@@ -131,6 +135,8 @@ const TranslatorView: React.FC<TranslatorViewProps> = ({
   onOpenVault,
   onOpenBatch,
   onOpenDashboard,
+  onOpenQuote,
+  onOpenDevilsAdvocate,
 }) => {
   const [localConfig, setLocalConfig] = useState<StandardConfig>({
     standard: 'S500',
@@ -1214,6 +1220,28 @@ const TranslatorView: React.FC<TranslatorViewProps> = ({
                       </>
                     )}
                   </button>
+
+                  {onOpenQuote && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenQuote(input)}
+                      className="flex items-center gap-1.5 bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap"
+                    >
+                      <DollarSign className="w-3.5 h-3.5" />
+                      <span>On-Site Quote</span>
+                    </button>
+                  )}
+
+                  {onOpenDevilsAdvocate && result?.text && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenDevilsAdvocate(result.text)}
+                      className="flex items-center gap-1.5 bg-red-700 hover:bg-red-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap"
+                    >
+                      <Swords className="w-3.5 h-3.5 text-amber-400" />
+                      <span>Devil&apos;s Advocate</span>
+                    </button>
+                  )}
 
                   {!auditResult && !isAuditing && (
                     <button

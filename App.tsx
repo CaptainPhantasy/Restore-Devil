@@ -8,12 +8,18 @@ import LiveView from './components/LiveView';
 import HistoryView from './components/HistoryView';
 import DocumentationView from './components/DocumentationView';
 import OnboardingModal from './components/OnboardingModal';
+import { OnSiteQuoteView } from './components/OnSiteQuoteView';
+import { DevilsAdvocateView } from './components/DevilsAdvocateView';
+import { EmergencyIntakeView } from './components/EmergencyIntakeView';
+import { RoomScannerView } from './components/RoomScannerView';
+import { OfflineSyncModal } from './components/OfflineSyncModal';
 import { AppMode, IICRCStandard, StandardConfig } from './types';
 import {
   getStandardConfig,
   saveStandardConfig,
   getLastMode,
   saveLastMode,
+  getSyncQueue,
 } from './services/storageService';
 import {
   FileText,
@@ -23,9 +29,15 @@ import {
   Mic,
   History,
   WifiOff,
+  Wifi,
   BookMarked,
   BookOpen,
   Type,
+  DollarSign,
+  Swords,
+  ClipboardList,
+  RefreshCw,
+  Box,
 } from 'lucide-react';
 
 const App: React.FC = () => {
@@ -36,10 +48,21 @@ const App: React.FC = () => {
     }
     return AppMode.TRANSLATOR;
   });
+
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
+  const [isSimulatedOffline, setIsSimulatedOffline] = useState(false);
+  const [showSyncModal, setShowSyncModal] = useState(false);
+  const [syncQueueCount, setSyncQueueCount] = useState(0);
+
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [demoInput, setDemoInput] = useState('');
   const [config, setConfig] = useState<StandardConfig>(() => getStandardConfig());
+
+  // Cross-view state for Devil's Advocate
+  const [devilsAdvocatePayload, setDevilsAdvocatePayload] = useState<{ text: string; title: string }>({
+    text: '',
+    title: '',
+  });
 
   useEffect(() => {
     saveLastMode(mode);
@@ -52,16 +75,31 @@ const App: React.FC = () => {
     }
   }, [config.largeTextMode]);
 
+  const updateQueueCount = () => {
+    const queue = getSyncQueue();
+    const pending = queue.filter(q => q.status === 'PENDING').length;
+    setSyncQueueCount(pending);
+  };
+
   useEffect(() => {
-    const handleOnline = () => setIsOffline(false);
-    const handleOffline = () => setIsOffline(true);
+    updateQueueCount();
+    const handleOnline = () => {
+      setIsOffline(false);
+      updateQueueCount();
+    };
+    const handleOffline = () => {
+      setIsOffline(true);
+      updateQueueCount();
+    };
 
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
+    const interval = setInterval(updateQueueCount, 3000);
 
     return () => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
+      clearInterval(interval);
     };
   }, []);
 
@@ -99,13 +137,26 @@ const App: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleOpenDevilsAdvocate = (quoteText: string, quoteTitle: string) => {
+    setDevilsAdvocatePayload({ text: quoteText, title: quoteTitle });
+    setMode(AppMode.DEVILS_ADVOCATE);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const effectiveOffline = isOffline || isSimulatedOffline;
+
   const navItems: Array<{
     id: AppMode;
     label: string;
     shortLabel: string;
+    badge?: string;
     icon: React.ComponentType<{ className?: string }>;
   }> = [
     { id: AppMode.TRANSLATOR, label: 'Scope Translator', shortLabel: 'Translator', icon: FileText },
+    { id: AppMode.SITE_INTAKE, label: 'Emergency Intake', shortLabel: 'Intake', icon: ClipboardList },
+    { id: AppMode.ROOM_SCANNER, label: '3D Room Scanner', shortLabel: 'AR Scanner', badge: 'Vision', icon: Box },
+    { id: AppMode.EMERGENCY_QUOTE, label: 'On-Site Quote', shortLabel: 'Quote', badge: 'High-ROI', icon: DollarSign },
+    { id: AppMode.DEVILS_ADVOCATE, label: "Devil's Advocate", shortLabel: 'Advocate', badge: 'High-ROI', icon: Swords },
     { id: AppMode.BATCH, label: 'Batch Processor', shortLabel: 'Batch', icon: Layers },
     { id: AppMode.DASHBOARD, label: 'Compliance Dashboard', shortLabel: 'Dashboard', icon: BarChart3 },
     { id: AppMode.KNOWLEDGE_VAULT, label: 'Carrier Vault', shortLabel: 'Vault', icon: BookMarked },
@@ -125,17 +176,37 @@ const App: React.FC = () => {
         />
       )}
 
-      {/* Offline Banner */}
-      {isOffline && (
-        <div className="bg-amber-600 text-white text-center py-1.5 text-xs font-semibold flex items-center justify-center gap-2 sticky top-0 z-[60]">
-          <WifiOff className="w-3.5 h-3.5" />
-          <span>
-            Offline Mode: Live AI synthesis paused. Saved Claim History, Batch Queue &amp; Carrier Vault remain accessible.
-          </span>
+      {/* Offline Sync Management Modal */}
+      <OfflineSyncModal
+        isOpen={showSyncModal}
+        onClose={() => setShowSyncModal(false)}
+        isOnline={!isOffline}
+        isSimulatedOffline={isSimulatedOffline}
+        onSimulateOfflineToggle={() => setIsSimulatedOffline(!isSimulatedOffline)}
+      />
+
+      {/* Offline Alert Sticky Banner */}
+      {effectiveOffline && (
+        <div className="bg-amber-600 text-white text-center py-1.5 px-4 text-xs font-semibold flex items-center justify-center gap-3 sticky top-0 z-[60]">
+          <div className="flex items-center gap-1.5">
+            <WifiOff className="w-3.5 h-3.5" />
+            <span>
+              {isSimulatedOffline
+                ? 'Simulated Offline Mode Active: On-Site Quotes, S500 Math & Signatures work locally.'
+                : 'Offline Mode: Quotes & signatures cached locally. Will sync automatically upon reconnect.'}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowSyncModal(true)}
+            className="underline underline-offset-2 hover:text-amber-100 font-bold"
+          >
+            Open Sync Center ({syncQueueCount} queued)
+          </button>
         </div>
       )}
 
-      {/* Top Navigation Bar (Strict 3-Zone Contract with Large Visible Brand Logo) */}
+      {/* Top Header Bar */}
       <header className="bg-white border-b border-slate-200 sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 md:px-6 h-24 md:h-28 flex items-center justify-between gap-4">
           {/* Zone 1: Large Brand Logo Lockup */}
@@ -162,8 +233,8 @@ const App: React.FC = () => {
             </div>
           </button>
 
-          {/* Zone 2: Clean Single-Line Typography Nav Links */}
-          <nav className="hidden xl:flex items-center gap-4 text-xs font-medium text-slate-600">
+          {/* Zone 2: Navigation Links (Desktop) */}
+          <nav className="hidden 2xl:flex items-center gap-3.5 text-xs font-medium text-slate-600">
             {navItems.map(item => {
               const active = mode === item.id;
               return (
@@ -171,20 +242,25 @@ const App: React.FC = () => {
                   key={item.id}
                   type="button"
                   onClick={() => setMode(item.id)}
-                  className={`py-1.5 transition-colors whitespace-nowrap shrink-0 border-b-2 ${
+                  className={`py-1.5 transition-colors whitespace-nowrap shrink-0 border-b-2 flex items-center gap-1.5 ${
                     active
-                      ? 'text-slate-900 font-semibold border-amber-500'
+                      ? 'text-slate-900 font-bold border-amber-500'
                       : 'border-transparent text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  {item.label}
+                  <span>{item.label}</span>
+                  {item.badge && (
+                    <span className="text-[9px] font-mono font-bold bg-amber-100 text-amber-900 px-1 py-0.2 rounded">
+                      {item.badge}
+                    </span>
+                  )}
                 </button>
               );
             })}
           </nav>
 
           {/* Compact Nav for Medium/Large Screens */}
-          <nav className="hidden lg:flex xl:hidden items-center gap-3 text-xs font-medium text-slate-600">
+          <nav className="hidden lg:flex 2xl:hidden items-center gap-2.5 text-xs font-medium text-slate-600">
             {navItems.map(item => {
               const active = mode === item.id;
               return (
@@ -192,9 +268,9 @@ const App: React.FC = () => {
                   key={item.id}
                   type="button"
                   onClick={() => setMode(item.id)}
-                  className={`py-1.5 transition-colors whitespace-nowrap shrink-0 border-b-2 ${
+                  className={`py-1 transition-colors whitespace-nowrap shrink-0 border-b-2 ${
                     active
-                      ? 'text-slate-900 font-semibold border-amber-500'
+                      ? 'text-slate-900 font-bold border-amber-500'
                       : 'border-transparent text-slate-600 hover:text-slate-900'
                   }`}
                 >
@@ -204,36 +280,66 @@ const App: React.FC = () => {
             })}
           </nav>
 
-          {/* Zone 3: Accessibility Text Scaling + Quick Tour */}
+          {/* Zone 3: Offline Sync Status Badge + Accessibility + Quick Tour */}
           <div className="flex items-center gap-2 shrink-0">
+            {/* Live Offline Sync Status Indicator */}
+            <button
+              type="button"
+              onClick={() => setShowSyncModal(true)}
+              className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+                effectiveOffline
+                  ? 'bg-amber-50 border-amber-300 text-amber-900 hover:bg-amber-100'
+                  : syncQueueCount > 0
+                  ? 'bg-blue-50 border-blue-300 text-blue-900 hover:bg-blue-100'
+                  : 'bg-emerald-50 border-emerald-300 text-emerald-900 hover:bg-emerald-100'
+              }`}
+              title="Click to view offline storage and sync status"
+            >
+              {effectiveOffline ? (
+                <WifiOff className="w-3.5 h-3.5 text-amber-700" />
+              ) : syncQueueCount > 0 ? (
+                <RefreshCw className="w-3.5 h-3.5 text-blue-700 animate-spin" />
+              ) : (
+                <Wifi className="w-3.5 h-3.5 text-emerald-700" />
+              )}
+              <span className="font-semibold">
+                {effectiveOffline
+                  ? `Offline (${syncQueueCount})`
+                  : syncQueueCount > 0
+                  ? `Syncing (${syncQueueCount})`
+                  : 'Synced'}
+              </span>
+            </button>
+
+            {/* Accessibility Large Text Toggle */}
             <button
               type="button"
               onClick={handleToggleLargeText}
               aria-pressed={Boolean(config.largeTextMode)}
-              title="Promise 13: Toggle larger text size for tired eyes or field tablet viewing"
-              className={`px-3 py-2 text-xs font-semibold rounded-lg border transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+              title="Toggle larger text size for field viewing"
+              className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors flex items-center gap-1 whitespace-nowrap ${
                 config.largeTextMode
                   ? 'bg-amber-100 border-amber-400 text-amber-950'
                   : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
               }`}
             >
               <Type className="w-3.5 h-3.5" />
-              <span>{config.largeTextMode ? 'Standard Text' : 'Larger Text'}</span>
+              <span className="hidden sm:inline">{config.largeTextMode ? 'Standard Text' : 'Larger Text'}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setShowOnboarding(true)}
-              className="px-3.5 py-2 text-xs font-semibold text-white bg-slate-900 rounded-lg hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
+              className="px-3 py-1.5 text-xs font-semibold text-white bg-slate-900 rounded-lg hover:bg-slate-800 transition-colors whitespace-nowrap"
             >
-              Quick Tour
+              Tour
             </button>
           </div>
         </div>
       </header>
 
       {/* Mobile Navigation Bar */}
-      <div className="lg:hidden fixed bottom-4 left-1/2 -translate-x-1/2 bg-white/95 backdrop-blur-md border border-slate-200 shadow-lg rounded-xl px-3 py-2 flex items-center gap-2 z-50 max-w-[95vw] overflow-x-auto">
+      <div className="lg:hidden fixed bottom-3 left-1/2 -translate-x-1/2 bg-white/95 backdrop-blur-md border border-slate-200 shadow-xl rounded-xl px-2 py-1.5 flex items-center gap-1 z-50 max-w-[96vw] overflow-x-auto scrollbar-hide">
         {navItems.map(item => {
           const Icon = item.icon;
           const active = mode === item.id;
@@ -243,12 +349,12 @@ const App: React.FC = () => {
               type="button"
               onClick={() => setMode(item.id)}
               className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded transition-colors shrink-0 ${
-                active ? 'text-slate-900 font-semibold' : 'text-slate-400 hover:text-slate-700'
+                active ? 'text-slate-900 font-bold bg-slate-100' : 'text-slate-500 hover:text-slate-800'
               }`}
               title={item.label}
             >
               <Icon className={`w-4 h-4 ${active ? 'text-amber-600' : ''}`} />
-              <span className="text-[10px] whitespace-nowrap">{item.shortLabel}</span>
+              <span className="text-[9px] whitespace-nowrap">{item.shortLabel}</span>
             </button>
           );
         })}
@@ -264,6 +370,52 @@ const App: React.FC = () => {
             onOpenVault={() => setMode(AppMode.KNOWLEDGE_VAULT)}
             onOpenBatch={() => setMode(AppMode.BATCH)}
             onOpenDashboard={() => setMode(AppMode.DASHBOARD)}
+            onOpenQuote={(notes) => {
+              if (notes) setDemoInput(notes);
+              setMode(AppMode.EMERGENCY_QUOTE);
+            }}
+            onOpenDevilsAdvocate={(text) => handleOpenDevilsAdvocate(text || '', 'Translated Scope')}
+          />
+        )}
+        {mode === AppMode.SITE_INTAKE && (
+          <EmergencyIntakeView
+            config={config}
+            onConvertToQuote={() => setMode(AppMode.EMERGENCY_QUOTE)}
+            onSendToTranslator={(notes) => {
+              setDemoInput(notes);
+              setMode(AppMode.TRANSLATOR);
+            }}
+            onOpenScanner={() => setMode(AppMode.ROOM_SCANNER)}
+            isOffline={effectiveOffline}
+          />
+        )}
+        {mode === AppMode.ROOM_SCANNER && (
+          <RoomScannerView
+            config={config}
+            onNavigateToIntake={() => setMode(AppMode.SITE_INTAKE)}
+            onNavigateToQuote={() => setMode(AppMode.EMERGENCY_QUOTE)}
+            onRoomImported={() => setMode(AppMode.SITE_INTAKE)}
+          />
+        )}
+        {mode === AppMode.EMERGENCY_QUOTE && (
+          <OnSiteQuoteView
+            config={config}
+            onUpdateConfig={handleUpdateConfig}
+            onOpenDevilsAdvocate={handleOpenDevilsAdvocate}
+            onOpenTranslator={(notes) => {
+              setDemoInput(notes);
+              setMode(AppMode.TRANSLATOR);
+            }}
+            isOffline={effectiveOffline}
+          />
+        )}
+        {mode === AppMode.DEVILS_ADVOCATE && (
+          <DevilsAdvocateView
+            config={config}
+            initialQuoteText={devilsAdvocatePayload.text}
+            initialClaimTitle={devilsAdvocatePayload.title}
+            onOpenTranslator={() => setMode(AppMode.TRANSLATOR)}
+            onOpenQuote={() => setMode(AppMode.EMERGENCY_QUOTE)}
           />
         )}
         {mode === AppMode.BATCH && (
@@ -308,9 +460,17 @@ const App: React.FC = () => {
               &copy; 2026 Restore &amp; Renew Insurance Auditor · Water · Mold · Fire · Storm
             </span>
           </div>
-          <div>
+          <div className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={() => setShowSyncModal(true)}
+              className="text-amber-700 hover:text-amber-900 font-semibold"
+            >
+              Offline Sync Center
+            </button>
+            <span className="text-slate-300">·</span>
             <span>
-              ANSI/IICRC S500 · S520 · S700 &amp; Indiana Code IC 27-4-1.5 · Built on Douglas&apos;s Oath
+              ANSI/IICRC S500 · S520 · S700 &amp; Indiana Code IC 27-4-1.5 · Douglas&apos;s Oath
             </span>
           </div>
         </div>

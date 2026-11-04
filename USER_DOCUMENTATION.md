@@ -47,6 +47,33 @@
 - **Multimodal Document Ingestion:** Upload actual carrier acceptance letters, approved scopes, or denial letters in `.pdf`, `.txt`, `.docx`, `.md`, `.csv`, `.json`, or image formats, or paste adjuster notes directly.
 - **Continuous Rule Injection:** Extracted compliance rules are automatically injected into future translations, batch runs, and desk audits.
 
+### 2.5 On-Site Emergency Homeowner Quote & Digital Work Authorization
+- **Instant Emergency Mitigation Estimate:** Calculate Xactimate-aligned price estimates on-site in under 60 seconds based on room dimensions, category of water, and duration.
+- **Deductible & Carrier Cost Separation:** Visual breakdown separating the Homeowner Deductible ($500, $1,000, $1,500, $2,500) from the Estimated Carrier Responsibility, clarifying that the homeowner only pays their deductible for covered losses.
+- **Emergency Mitigation vs Rebuild Clarity:** Plain-English reassurance explaining why immediate water extraction and drying cannot be delayed, while separating mitigation from future structural rebuilds.
+- **Digital Signature Pad:** Homeowners sign the Emergency Work Authorization & Direct Payment Direction directly on the tablet screen on-site.
+
+### 2.6 Carrier Approval Probability Predictor & Defense Optimizer
+- **Approval Probability Index (0-100%):** Pre-screens quotes against scrutiny benchmarks from State Farm, Allstate, Travelers, Liberty Mutual, and USAA.
+- **Line-Item Risk Flags:** Identifies equipment days or demolition lines lacking baseline moisture proof.
+- **1-Click Auto-Inject Defenses:** Embeds Indiana Code IC 27-4-1.5 statutory duty citations and ANSI/IICRC section rules directly into the quote narrative to prevent adjuster cuts.
+
+### 2.7 Adjuster "Devil's Advocate" Negotiation Simulator & Playbook
+- **Top 5 Adjuster Objections Dossier:** Forensically predicts the exact pushbacks the carrier claims desk will use to cut drying days or demolition line items.
+- **Winning Contractor Rebuttals & Verbatim Phone Script:** Provides word-for-word rebuttals backed by S500/S520/S700 psychrometrics for contractors to keep on their phone while speaking to adjusters.
+- **Live Adjuster Sparring Chat:** Real-time roleplay against adversarial "Adjuster Miller" to test and sharpen contractor defense skills before getting on the phone.
+
+### 2.8 Rapid Multi-Room Emergency Field Intake & Moisture Saturation Logger
+- **Fast Room-by-Room Logging:** Designed for chaotic, wet disaster sites. Capture Kitchen, Basement, Master Bath dimensions and materials in taps.
+- **Moisture Saturation Pin-Readings:** Compare Affected % WME against Unaffected Dry Baseline % WME with color-coded saturation status.
+- **AI Damage Vision:** Attach room photos for instant detection of wicking heights, soot patterns, and S500 equipment needs.
+- **1-Click Quote & Translation Conversion:** Pipe all inspected rooms into On-Site Quotes or Scope Translation instantly.
+
+### 2.9 Offline Sync Center & Local Storage Vault
+- **Zero-Signal Field Resilience:** Works 100% offline in basements and post-storm disaster zones with zero network connectivity.
+- **Local Rate Tables & Math:** Calculates psychrometric equipment sizing and quotes locally on-device.
+- **Live Header Sync Widget & Queue:** Real-time `Synced`, `Offline`, and `Syncing` status with automatic background synchronization upon network reconnection.
+
 ---
 
 ## 3. Verification of "What Software Owes You, or Douglas's Oath To This Work"
@@ -87,3 +114,9 @@
 3. **Multi-Room Batch Processor Implemented:** Full queue management, CSV/TXT/JSON import, per-room standard selection, auto-audit, and CSV export. (**RESOLVED**)
 4. **Compliance Dashboard Implemented:** Real-time portfolio KPIs, standard distribution, inline Desk Audits, and 1-click remediation workflow. (**RESOLVED**)
 5. **Douglas's Oath (All 13 Promises) Enforced & Verified:** Built into every screen, error message, receipt, persistence layer, and accessibility control. (**RESOLVED**)
+6. **On-Site Emergency Homeowner Quote & Authorization Pad:** Instant Xactimate pricing estimates, deductible clarity, and on-screen digital signature pad for on-site authorization. (**RESOLVED**)
+7. **Carrier Approval Probability Predictor & Defense Optimizer:** AI pre-screening against major carrier scrutiny benchmarks with 1-click statutory defense injection. (**RESOLVED**)
+8. **Insurance Adjuster Devil's Advocate Roleplay & Objection Playbook:** Adversarial adjuster sparring chat, Top 5 anticipated challenges, and verbatim phone scripts. (**RESOLVED**)
+9. **Rapid Emergency Multi-Room Damage Intake:** Mobile-first room damage logger with pin-meter % WME tracking, S500 equipment math, and photo damage vision. (**RESOLVED**)
+10. **Offline Sync Status & Local Vault:** Live header sync indicator, offline queue, and zero-connectivity local calculation fallback. (**RESOLVED**)
+
