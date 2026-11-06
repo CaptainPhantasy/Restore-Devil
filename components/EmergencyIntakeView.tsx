@@ -29,6 +29,8 @@ import {
   saveRoomIntake,
   deleteRoomIntake,
   clearRoomIntakes,
+  getActiveIntakeRoomId,
+  saveActiveIntakeRoomId,
 } from '../services/storageService';
 import { analyzeRoomDamage } from '../services/geminiService';
 
@@ -70,7 +72,13 @@ export const EmergencyIntakeView: React.FC<EmergencyIntakeViewProps> = ({
   isOffline = false,
 }) => {
   const [rooms, setRooms] = useState<RoomIntakeItem[]>(() => getRoomIntakes());
-  const [activeRoomId, setActiveRoomId] = useState<string>(() => rooms[0]?.id || '');
+  const [activeRoomId, setActiveRoomId] = useState<string>(() => {
+    const savedActive = getActiveIntakeRoomId();
+    if (savedActive && rooms.some(r => r.id === savedActive)) {
+      return savedActive;
+    }
+    return rooms[0]?.id || '';
+  });
   const activeRoom = rooms.find(r => r.id === activeRoomId) || rooms[0];
 
   // Active Room Form State
@@ -78,6 +86,8 @@ export const EmergencyIntakeView: React.FC<EmergencyIntakeViewProps> = ({
   const [lengthFt, setLengthFt] = useState(activeRoom?.lengthFt || 16);
   const [widthFt, setWidthFt] = useState(activeRoom?.widthFt || 14);
   const [heightFt, setHeightFt] = useState(activeRoom?.heightFt || 8);
+  const [measuredSqFt, setMeasuredSqFt] = useState<number | undefined>(activeRoom?.measuredSqFt);
+  const [perimeterLf, setPerimeterLf] = useState<number | undefined>(activeRoom?.perimeterLf);
   const [category, setCategory] = useState<'1' | '2' | '3'>(activeRoom?.category || '2');
   const [evaporationClass, setEvaporationClass] = useState<'1' | '2' | '3' | '4'>(activeRoom?.evaporationClass || '2');
   const [affectedMaterials, setAffectedMaterials] = useState<string[]>(
@@ -97,20 +107,25 @@ export const EmergencyIntakeView: React.FC<EmergencyIntakeViewProps> = ({
     setRooms(list);
     if (newSelectedId) {
       setActiveRoomId(newSelectedId);
+      saveActiveIntakeRoomId(newSelectedId);
       const sel = list.find(r => r.id === newSelectedId);
       if (sel) loadRoomToEditor(sel);
     } else if (!list.find(r => r.id === activeRoomId) && list[0]) {
       setActiveRoomId(list[0].id);
+      saveActiveIntakeRoomId(list[0].id);
       loadRoomToEditor(list[0]);
     }
   };
 
   const loadRoomToEditor = (r: RoomIntakeItem) => {
     setActiveRoomId(r.id);
+    saveActiveIntakeRoomId(r.id);
     setRoomName(r.roomName);
     setLengthFt(r.lengthFt);
     setWidthFt(r.widthFt);
     setHeightFt(r.heightFt);
+    setMeasuredSqFt(r.measuredSqFt);
+    setPerimeterLf(r.perimeterLf);
     setCategory(r.category);
     setEvaporationClass(r.evaporationClass);
     setAffectedMaterials(r.affectedMaterials);
@@ -120,13 +135,18 @@ export const EmergencyIntakeView: React.FC<EmergencyIntakeViewProps> = ({
     setImage(r.photo || null);
   };
 
-  // S500 Equipment calculations for active room
-  const areaSqFt = lengthFt * widthFt;
-  const volumeCuFt = areaSqFt * heightFt;
+  // S500 Equipment calculations for active room (prefers AR-scanned SF & LF when present)
+  const areaSqFt = measuredSqFt !== undefined && measuredSqFt > 0
+    ? Math.round(measuredSqFt * 10) / 10
+    : Math.round(lengthFt * widthFt * 10) / 10;
+  const effectivePerimeterLf = perimeterLf !== undefined && perimeterLf > 0
+    ? Math.round(perimeterLf * 10) / 10
+    : Math.round(2 * (lengthFt + widthFt) * 10) / 10;
+  const volumeCuFt = Math.round(areaSqFt * heightFt);
   const lgrFactor = evaporationClass === '1' ? 100 : evaporationClass === '2' ? 50 : evaporationClass === '3' ? 40 : 60;
   const recommendedDehumUnits = Math.max(1, Math.ceil(volumeCuFt / (lgrFactor * 110)));
   const floorDivisor = evaporationClass === '1' ? 70 : 50;
-  const recommendedAirMovers = Math.max(2, 1 + Math.ceil(areaSqFt / floorDivisor) + Math.floor((2 * (lengthFt + widthFt)) / 14));
+  const recommendedAirMovers = Math.max(2, 1 + Math.ceil(areaSqFt / floorDivisor) + Math.floor(effectivePerimeterLf / 14));
 
   const handleSaveCurrentRoom = () => {
     const item: RoomIntakeItem = {
@@ -135,6 +155,9 @@ export const EmergencyIntakeView: React.FC<EmergencyIntakeViewProps> = ({
       lengthFt,
       widthFt,
       heightFt,
+      measuredSqFt,
+      perimeterLf,
+      spatialScanData: activeRoom?.spatialScanData,
       category,
       evaporationClass,
       affectedMaterials,
@@ -148,8 +171,9 @@ export const EmergencyIntakeView: React.FC<EmergencyIntakeViewProps> = ({
 
     saveRoomIntake(item);
     refreshList(item.id);
-    setActionFeedback(`Saved "${roomName}" data (${areaSqFt} SF, ${recommendedAirMovers} air movers).`);
+    setActionFeedback(`Saved "${roomName}" data (${areaSqFt} SF, ${effectivePerimeterLf} LF perimeter, ${recommendedAirMovers} air movers).`);
   };
+
 
   const handleAddNewRoom = () => {
     const newId = `room-${Date.now()}`;
@@ -333,7 +357,9 @@ ${r.notes ? `- Notes: ${r.notes}` : ''}`
             <div className="space-y-2 max-h-[500px] overflow-y-auto pr-1">
               {rooms.map(r => {
                 const active = r.id === activeRoomId;
-                const sqFt = r.lengthFt * r.widthFt;
+                const sqFt = r.measuredSqFt !== undefined && r.measuredSqFt > 0
+                  ? Math.round(r.measuredSqFt * 10) / 10
+                  : Math.round(r.lengthFt * r.widthFt * 10) / 10;
                 return (
                   <div
                     key={r.id}
@@ -357,8 +383,9 @@ ${r.notes ? `- Notes: ${r.notes}` : ''}`
 
                     <div className="flex items-center justify-between text-[11px] mt-2 font-mono">
                       <span className={active ? 'text-slate-300' : 'text-slate-500'}>
-                        {sqFt} SF · {r.lengthFt}&apos;x{r.widthFt}&apos;
+                        {sqFt} SF{r.perimeterLf ? ` · ${r.perimeterLf} LF` : ` · ${r.lengthFt}'x${r.widthFt}'`}
                       </span>
+
                       <span
                         className={
                           r.affectedWme >= 30
@@ -443,14 +470,24 @@ ${r.notes ? `- Notes: ${r.notes}` : ''}`
             {/* Dimensions & S500 Psychrometric Equipment Math */}
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                  Chamber Dimensions &amp; ANSI/IICRC S500 Equipment Sizing
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                    Chamber Dimensions &amp; ANSI/IICRC S500 Equipment Sizing
+                  </span>
+                  {(measuredSqFt !== undefined || perimeterLf !== undefined) && (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
+                      AR Scan Applied
+                    </span>
+                  )}
+                </div>
                 <div className="flex items-center gap-2">
                   {onOpenScanner && (
                     <button
                       type="button"
-                      onClick={onOpenScanner}
+                      onClick={() => {
+                        handleSaveCurrentRoom();
+                        onOpenScanner();
+                      }}
                       className="px-2.5 py-1 bg-amber-500/15 hover:bg-amber-500/25 text-amber-900 border border-amber-300 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors"
                       title="Launch WebXR / Computer Vision Room Scanner"
                     >
@@ -459,20 +496,26 @@ ${r.notes ? `- Notes: ${r.notes}` : ''}`
                     </button>
                   )}
                   <span className="text-xs font-mono font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                    {areaSqFt} SF · {volumeCuFt} CF
+                    {areaSqFt} SF · {effectivePerimeterLf} LF · {volumeCuFt} CF
                   </span>
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 mb-1">Length (ft)</label>
                   <input
                     type="number"
-                    min={4}
-                    max={120}
+                    min={1}
+                    max={200}
+                    step="0.5"
                     value={lengthFt}
-                    onChange={e => setLengthFt(Math.max(1, Number(e.target.value)))}
+                    onChange={e => {
+                      const val = Math.max(1, Number(e.target.value));
+                      setLengthFt(val);
+                      setMeasuredSqFt(undefined);
+                      setPerimeterLf(undefined);
+                    }}
                     className="w-full text-xs font-mono p-2.5 rounded-lg border border-slate-300"
                   />
                 </div>
@@ -480,10 +523,16 @@ ${r.notes ? `- Notes: ${r.notes}` : ''}`
                   <label className="block text-[11px] font-semibold text-slate-600 mb-1">Width (ft)</label>
                   <input
                     type="number"
-                    min={4}
-                    max={120}
+                    min={1}
+                    max={200}
+                    step="0.5"
                     value={widthFt}
-                    onChange={e => setWidthFt(Math.max(1, Number(e.target.value)))}
+                    onChange={e => {
+                      const val = Math.max(1, Number(e.target.value));
+                      setWidthFt(val);
+                      setMeasuredSqFt(undefined);
+                      setPerimeterLf(undefined);
+                    }}
                     className="w-full text-xs font-mono p-2.5 rounded-lg border border-slate-300"
                   />
                 </div>
@@ -491,20 +540,45 @@ ${r.notes ? `- Notes: ${r.notes}` : ''}`
                   <label className="block text-[11px] font-semibold text-slate-600 mb-1">Height (ft)</label>
                   <input
                     type="number"
-                    min={6}
-                    max={30}
+                    min={4}
+                    max={40}
+                    step="0.5"
                     value={heightFt}
                     onChange={e => setHeightFt(Math.max(1, Number(e.target.value)))}
                     className="w-full text-xs font-mono p-2.5 rounded-lg border border-slate-300"
                   />
                 </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-amber-800 mb-1">Floor Area (SF)</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={10000}
+                    step="0.5"
+                    value={areaSqFt}
+                    onChange={e => setMeasuredSqFt(Math.max(1, Number(e.target.value)))}
+                    className="w-full text-xs font-mono font-bold p-2.5 rounded-lg border border-amber-300 bg-amber-50/40 text-amber-950"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-sky-800 mb-1">Perimeter (LF)</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={2000}
+                    step="0.5"
+                    value={effectivePerimeterLf}
+                    onChange={e => setPerimeterLf(Math.max(1, Number(e.target.value)))}
+                    className="w-full text-xs font-mono font-bold p-2.5 rounded-lg border border-sky-300 bg-sky-50/40 text-sky-950"
+                  />
+                </div>
               </div>
 
               {/* Real-Time S500 Math Badge */}
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between text-xs font-mono">
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
                 <div className="flex items-center gap-2 text-slate-700">
                   <Gauge className="w-4 h-4 text-amber-600" />
-                  <span>S500 Calculation:</span>
+                  <span>S500 Calculation ({areaSqFt} SF / {effectivePerimeterLf} LF):</span>
                 </div>
                 <div className="flex items-center gap-3">
                   <span className="font-bold text-slate-900">{recommendedDehumUnits} LGR Dehumidifier(s)</span>

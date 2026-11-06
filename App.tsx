@@ -208,19 +208,19 @@ const App: React.FC = () => {
 
       {/* Top Header Bar */}
       <header className="bg-white border-b border-slate-200 sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 md:px-6 h-24 md:h-28 flex items-center justify-between gap-4">
-          {/* Zone 1: Large Brand Logo Lockup */}
+        <div className="max-w-7xl mx-auto px-4 md:px-6 h-28 md:h-32 py-2 flex items-center justify-between gap-4">
+          {/* Zone 1: Large Brand Logo Lockup (Lowered with top padding so droplet tips show in entirety) */}
           <button
             type="button"
             onClick={() => setMode(AppMode.TRANSLATOR)}
             className="flex items-center gap-3.5 whitespace-nowrap shrink-0 text-left focus:outline-none group"
           >
-            <div className="h-20 w-24 md:h-24 md:w-28 overflow-hidden flex items-center justify-center bg-white shrink-0">
+            <div className="h-24 w-24 md:h-28 md:w-28 pt-2.5 pb-1 px-1 flex items-center justify-center bg-white shrink-0">
               <img
                 src="/assets/aistudio/IMG_0828_813c32c0.jpeg"
                 alt="Restore & Renew Logo"
                 referrerPolicy="no-referrer"
-                className="h-full w-full object-contain scale-[1.35] origin-center transition-transform duration-200 group-hover:scale-[1.4]"
+                className="h-full w-full object-contain object-center translate-y-1 transition-transform duration-200 group-hover:scale-105"
               />
             </div>
             <div className="hidden sm:flex flex-col justify-center">
@@ -421,8 +421,8 @@ const App: React.FC = () => {
         {mode === AppMode.BATCH && (
           <BatchProcessorView
             config={config}
-            onNavigateToDashboard={() => setMode(AppMode.DASHBOARD)}
-            onNavigateToHistory={() => setMode(AppMode.HISTORY)}
+            onNavigateDashboard={() => setMode(AppMode.DASHBOARD)}
+            onNavigateHistory={() => setMode(AppMode.HISTORY)}
           />
         )}
         {mode === AppMode.DASHBOARD && (
@@ -448,12 +448,12 @@ const App: React.FC = () => {
       <footer className="bg-white border-t border-slate-200 py-5 px-6 text-slate-500 text-xs hidden lg:block">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 overflow-hidden flex items-center justify-center shrink-0">
+            <div className="w-12 h-12 pt-1 flex items-center justify-center shrink-0">
               <img
                 src="/assets/aistudio/IMG_0828_813c32c0.jpeg"
                 alt="Restore & Renew Icon"
                 referrerPolicy="no-referrer"
-                className="w-full h-full object-contain scale-125"
+                className="w-full h-full object-contain translate-y-0.5"
               />
             </div>
             <span>

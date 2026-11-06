@@ -13,6 +13,15 @@ export enum AppMode {
   DOCUMENTATION = 'DOCUMENTATION',
 }
 
+export interface RoomScanSnapshot {
+  snapshotId: string;
+  capturedAt: string;
+  mimeType: string;
+  resolution: string;
+  linkedCoordinateLabels: string[];
+  dataUrl: string;
+}
+
 export interface RoomScanData {
   application: string;
   engine: 'webxr' | 'fallback';
@@ -38,7 +47,25 @@ export interface RoomScanData {
     lengthMeters: number;
     lengthFeet: number;
   }>;
-  spatialCoordinates: any[];
+  spatialCoordinates: Array<{
+    index: number;
+    label: string;
+    x?: number;
+    y?: number;
+    z?: number;
+    pixelX?: number;
+    pixelY?: number;
+    linkedSnapshotId?: string;
+  }>;
+  visualDocumentation?: {
+    hasSnapshot: boolean;
+    primarySnapshotId?: string;
+    capturedAt?: string;
+    mimeType?: string;
+    linkedCoordinateLabels?: string[];
+    snapshotDataUrl?: string;
+    snapshots?: RoomScanSnapshot[];
+  };
 }
 
 export type IICRCStandard = 'S500' | 'S520' | 'S700' | 'S540_STORM' | 'MULTI_AUTO';
@@ -55,7 +82,8 @@ export interface StandardConfig {
 
 export interface StructuredError {
   whatWentWrong: string;
-  howToFix: string;
+  howToFix?: string;
+  howToFixIt?: string;
   whatYouCanDoNow: string;
 }
 
@@ -195,6 +223,9 @@ export interface RoomIntakeItem {
   lengthFt: number;
   widthFt: number;
   heightFt: number;
+  measuredSqFt?: number;
+  perimeterLf?: number;
+  spatialScanData?: RoomScanData;
   category: '1' | '2' | '3';
   evaporationClass: '1' | '2' | '3' | '4';
   affectedMaterials: string[];
@@ -206,6 +237,7 @@ export interface RoomIntakeItem {
   recommendedDehumUnits: number;
   recommendedAirMovers: number;
 }
+
 
 export interface OfflineSyncItem {
   id: string;

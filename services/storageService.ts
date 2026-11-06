@@ -11,6 +11,7 @@ import {
   RoomIntakeItem,
   OfflineSyncItem,
   QuoteLineItem,
+  PolicyJurisdiction,
 } from '../types';
 
 const STORAGE_KEY = 'restore_renew_auditor_history_v2';
@@ -815,8 +816,30 @@ export const deleteRoomIntake = (id: string): RoomIntakeItem[] => {
   return updated;
 };
 
+const ACTIVE_INTAKE_ROOM_ID_KEY = 'restore_renew_active_intake_room_id_v1';
+
+export const getActiveIntakeRoomId = (): string => {
+  try {
+    const stored = localStorage.getItem(ACTIVE_INTAKE_ROOM_ID_KEY);
+    if (stored) return stored;
+    const rooms = getRoomIntakes();
+    return rooms[0]?.id || '';
+  } catch {
+    return '';
+  }
+};
+
+export const saveActiveIntakeRoomId = (id: string): void => {
+  try {
+    localStorage.setItem(ACTIVE_INTAKE_ROOM_ID_KEY, id);
+  } catch {
+    // ignore storage errors
+  }
+};
+
 export const clearRoomIntakes = () => {
   localStorage.removeItem(INTAKES_STORAGE_KEY);
+  localStorage.removeItem(ACTIVE_INTAKE_ROOM_ID_KEY);
 };
 
 // ==========================================

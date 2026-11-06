@@ -29,12 +29,12 @@ const DocumentationView: React.FC = () => {
       {/* Header */}
       <div className="bg-white rounded-xl border border-slate-200 p-6 md:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div className="flex items-center gap-4">
-          <div className="w-20 h-20 rounded-xl overflow-hidden bg-white border border-slate-200 flex items-center justify-center shrink-0">
+          <div className="w-20 h-20 pt-1.5 pb-0.5 px-1 rounded-xl bg-white border border-slate-200 flex items-center justify-center shrink-0">
             <img
               src="/assets/aistudio/IMG_0828_813c32c0.jpeg"
               alt="Restore & Renew Logo"
               referrerPolicy="no-referrer"
-              className="w-full h-full object-contain scale-125"
+              className="w-full h-full object-contain translate-y-0.5"
             />
           </div>
           <div>

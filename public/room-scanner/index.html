@@ -9,7 +9,7 @@
   <title>Restore & Renew — Spatial 3D Room Scanner (WebXR & Vision AR)</title>
   <link rel="manifest" href="/scanner-manifest.json">
 
-  <!-- Three.js + Addons from CDN -->
+  <!-- Three.js from CDN -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 
   <style>
@@ -43,6 +43,17 @@
       flex-direction: column;
     }
 
+    /* Camera Shutter Flash Effect */
+    #shutter-flash {
+      position: absolute;
+      inset: 0;
+      background: #ffffff;
+      z-index: 60;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease-out;
+    }
+
     /* 3D WebXR Canvas */
     #webxr-canvas {
       position: absolute;
@@ -63,7 +74,7 @@
       height: 100%;
       z-index: 2;
       display: none;
-      background: #000;
+      background: #050a14;
     }
 
     #camera-video {
@@ -83,6 +94,7 @@
       height: 100%;
       z-index: 3;
       touch-action: none;
+      cursor: crosshair;
     }
 
     /* Crosshair in Fallback Viewport */
@@ -126,21 +138,19 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      padding: env(safe-area-inset-top, 16px) env(safe-area-inset-right, 16px) env(safe-area-inset-bottom, 20px) env(safe-area-inset-left, 16px);
+      padding: env(safe-area-inset-top, 12px) env(safe-area-inset-right, 14px) env(safe-area-inset-bottom, 16px) env(safe-area-inset-left, 14px);
     }
 
     .interactive {
       pointer-events: auto;
     }
 
-    /* Glassmorphism Panel Component */
+    /* Solid/Translucent Surface Panel (WebGL friendly) */
     .glass-panel {
-      background: rgba(15, 23, 42, 0.82);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(11, 17, 32, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.14);
       border-radius: 16px;
-      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
     }
 
     /* Header Nav & Status */
@@ -148,9 +158,9 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      padding: 10px 16px;
-      margin-top: 8px;
+      gap: 10px;
+      padding: 9px 14px;
+      margin-top: 4px;
     }
 
     .brand-title-wrap {
@@ -177,7 +187,7 @@
     }
 
     .brand-name {
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 700;
       letter-spacing: 0.5px;
       color: #f8fafc;
@@ -187,7 +197,7 @@
     .engine-pill {
       font-size: 10px;
       font-weight: 600;
-      padding: 3px 8px;
+      padding: 2px 8px;
       border-radius: 9999px;
       text-transform: uppercase;
       letter-spacing: 0.5px;
@@ -221,21 +231,25 @@
     .top-actions {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
     }
 
     .btn-icon-sm {
-      background: rgba(30, 41, 59, 0.8);
+      background: rgba(30, 41, 59, 0.85);
       border: 1px solid rgba(255, 255, 255, 0.15);
       color: #cbd5e1;
-      width: 36px;
-      height: 36px;
+      height: 34px;
+      min-width: 34px;
+      padding: 0 8px;
       border-radius: 10px;
       display: flex;
       align-items: center;
       justify-content: center;
+      gap: 4px;
       cursor: pointer;
       transition: all 0.15s ease;
+      font-size: 11px;
+      font-weight: 700;
     }
     .btn-icon-sm:hover {
       background: #334155;
@@ -248,9 +262,9 @@
     .hud-stats-strip {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
-      padding: 12px 14px;
-      margin-top: 8px;
+      gap: 6px;
+      padding: 10px 12px;
+      margin-top: 6px;
     }
 
     .stat-col {
@@ -264,7 +278,7 @@
     }
 
     .stat-label {
-      font-size: 10px;
+      font-size: 9px;
       text-transform: uppercase;
       letter-spacing: 0.6px;
       color: #94a3b8;
@@ -273,7 +287,7 @@
     }
 
     .stat-value {
-      font-size: 15px;
+      font-size: 14px;
       font-weight: 800;
       color: #f8fafc;
       font-variant-numeric: tabular-nums;
@@ -295,37 +309,37 @@
     /* Prompt / Hint Toast */
     .hud-hint-bar {
       align-self: center;
-      padding: 8px 16px;
+      padding: 7px 14px;
       border-radius: 9999px;
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 500;
       color: #e2e8f0;
       display: flex;
       align-items: center;
-      gap: 8px;
-      margin-top: 8px;
-      max-width: 90%;
+      gap: 7px;
+      margin-top: 6px;
+      max-width: 92%;
       text-align: center;
-      background: rgba(15, 23, 42, 0.9);
-      border: 1px solid rgba(56, 189, 248, 0.3);
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.35);
       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
     }
     .hud-hint-bar svg {
-      width: 16px;
-      height: 16px;
+      width: 15px;
+      height: 15px;
       stroke: #38bdf8;
-      shrink: 0;
+      flex-shrink: 0;
     }
 
     /* Scale Calibration Banner (Fallback Mode) */
     .scale-calibration-banner {
       align-self: center;
       width: 100%;
-      max-width: 480px;
-      padding: 10px 14px;
+      max-width: 460px;
+      padding: 8px 12px;
       display: none;
       flex-direction: column;
-      gap: 8px;
+      gap: 4px;
       margin-top: 6px;
     }
     .scale-row {
@@ -340,15 +354,150 @@
       gap: 6px;
     }
     .scale-input {
-      width: 70px;
-      padding: 4px 8px;
+      width: 64px;
+      padding: 3px 6px;
       border-radius: 6px;
       background: #1e293b;
       border: 1px solid rgba(255, 255, 255, 0.2);
       color: #fff;
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 700;
       text-align: center;
+    }
+
+    /* -------------------------------------------------------------
+       Persistent 2D Top-Down Perimeter Minimap Corner Overlay
+       ------------------------------------------------------------- */
+    #minimap-panel {
+      position: absolute;
+      right: 14px;
+      bottom: 124px;
+      width: 168px;
+      height: 196px;
+      z-index: 15;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: rgba(9, 14, 26, 0.92);
+      border: 1.5px solid rgba(56, 189, 248, 0.45);
+      border-radius: 14px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
+      transition: width 0.22s ease, height 0.22s ease;
+    }
+    #minimap-panel.expanded {
+      width: 248px;
+      height: 276px;
+    }
+
+    .minimap-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 9px;
+      background: rgba(15, 23, 42, 0.95);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 10px;
+      font-weight: 700;
+      color: #e2e8f0;
+      letter-spacing: 0.3px;
+    }
+
+    .minimap-title {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      text-transform: uppercase;
+    }
+
+    .minimap-status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #f59e0b;
+    }
+    .minimap-status-dot.closed {
+      background: #10b981;
+    }
+
+    .minimap-toggle-btn {
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #94a3b8;
+      border-radius: 5px;
+      padding: 2px 5px;
+      font-size: 9px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .minimap-toggle-btn:hover {
+      color: #fff;
+      background: #334155;
+    }
+
+    #minimap-canvas-wrap {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at center, #0f172a 0%, #060b16 100%);
+    }
+
+    #minimap-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .minimap-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 8px;
+      background: rgba(15, 23, 42, 0.95);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 9px;
+      font-weight: 700;
+      color: #94a3b8;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Captured Snapshot Floating Thumbnail Pill (Left Corner Overlay) */
+    #snapshot-pill {
+      position: absolute;
+      left: 14px;
+      bottom: 124px;
+      z-index: 15;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px 6px 6px;
+      background: rgba(9, 14, 26, 0.92);
+      border: 1.5px solid rgba(16, 185, 129, 0.5);
+      border-radius: 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+      cursor: pointer;
+    }
+    #snapshot-pill img {
+      width: 44px;
+      height: 34px;
+      object-fit: cover;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+    .snapshot-pill-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+    .snapshot-pill-title {
+      font-size: 10px;
+      font-weight: 800;
+      color: #34d399;
+      text-transform: uppercase;
+    }
+    .snapshot-pill-sub {
+      font-size: 9px;
+      color: #cbd5e1;
     }
 
     /* -------------------------------------------------------------
@@ -357,9 +506,9 @@
     .hud-bottom-bar {
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
       width: 100%;
-      max-width: 540px;
+      max-width: 560px;
       margin: 0 auto;
     }
 
@@ -367,21 +516,21 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
     }
 
     .btn-secondary {
-      background: rgba(30, 41, 59, 0.85);
+      background: rgba(30, 41, 59, 0.9);
       border: 1px solid rgba(255, 255, 255, 0.15);
       color: #e2e8f0;
-      padding: 12px 16px;
+      padding: 11px 14px;
       border-radius: 14px;
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 600;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 8px;
+      gap: 6px;
       cursor: pointer;
       transition: all 0.15s ease;
       flex: 1;
@@ -399,15 +548,15 @@
       background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
       border: 2px solid #38bdf8;
       color: #ffffff;
-      padding: 16px 22px;
-      border-radius: 18px;
-      font-size: 16px;
+      padding: 14px 20px;
+      border-radius: 16px;
+      font-size: 15px;
       font-weight: 800;
       letter-spacing: 0.3px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 10px;
+      gap: 8px;
       cursor: pointer;
       box-shadow: 0 4px 20px rgba(14, 165, 233, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.3);
       transition: all 0.15s ease;
@@ -417,55 +566,56 @@
       transform: scale(0.97);
     }
     .btn-primary-drop svg {
-      width: 22px;
-      height: 22px;
+      width: 20px;
+      height: 20px;
     }
 
     .btn-success-close {
       background: linear-gradient(135deg, #059669 0%, #047857 100%);
       border: 2px solid #34d399;
       color: #fff;
-      padding: 14px 18px;
+      padding: 13px 16px;
       border-radius: 14px;
       font-size: 13px;
       font-weight: 700;
-      display: inline-flex;
+      display: none;
       align-items: center;
       justify-content: center;
-      gap: 8px;
+      gap: 6px;
       cursor: pointer;
       box-shadow: 0 4px 16px rgba(16, 185, 129, 0.4);
-      flex: 1;
-      display: none;
+      flex: 1.2;
     }
 
     .secondary-action-row {
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 8px;
+      flex-wrap: wrap;
+      gap: 6px;
     }
 
     .btn-pill-control {
-      background: rgba(15, 23, 42, 0.75);
-      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.16);
       color: #cbd5e1;
       font-size: 11px;
       font-weight: 600;
-      padding: 6px 12px;
+      padding: 6px 11px;
       border-radius: 9999px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       gap: 5px;
+      transition: all 0.15s ease;
     }
     .btn-pill-control:hover {
-      background: rgba(30, 41, 59, 0.9);
+      background: rgba(30, 41, 59, 0.95);
       color: #fff;
     }
 
     /* -------------------------------------------------------------
-       Modal Dialogs (JSON Export, Instructions, Help)
+       Modal Dialogs (Multi-Format Export: JSON / CSV / PDF + Snapshot)
        ------------------------------------------------------------- */
     .modal-overlay {
       position: absolute;
@@ -473,24 +623,23 @@
       left: 0;
       width: 100%;
       height: 100%;
-      background: rgba(0, 0, 0, 0.75);
-      backdrop-filter: blur(8px);
+      background: rgba(0, 0, 0, 0.8);
       z-index: 50;
       display: none;
       align-items: center;
       justify-content: center;
-      padding: 20px;
+      padding: 16px;
     }
 
     .modal-content {
       width: 100%;
-      max-width: 520px;
-      max-height: 85vh;
+      max-width: 580px;
+      max-height: 90vh;
       overflow-y: auto;
-      padding: 24px;
+      padding: 20px;
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 14px;
     }
 
     .modal-header {
@@ -499,8 +648,8 @@
       justify-content: space-between;
     }
     .modal-title {
-      font-size: 18px;
-      font-weight: 700;
+      font-size: 16px;
+      font-weight: 800;
       color: #f8fafc;
       display: flex;
       align-items: center;
@@ -508,20 +657,82 @@
     }
     .modal-title svg {
       stroke: #f59e0b;
-      width: 22px;
-      height: 22px;
+      width: 20px;
+      height: 20px;
+    }
+
+    /* Format Selector Tabs */
+    .export-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: rgba(2, 6, 23, 0.75);
+      padding: 5px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .export-tab-btn {
+      background: transparent;
+      border: none;
+      color: #94a3b8;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 8px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+    .export-tab-btn.active {
+      background: #0284c7;
+      color: #ffffff;
+      box-shadow: 0 2px 10px rgba(2, 132, 199, 0.4);
+    }
+    .export-tab-btn:hover:not(.active) {
+      color: #f8fafc;
+      background: rgba(30, 41, 59, 0.6);
+    }
+
+    /* Snapshot Documentation Card inside Export Modal */
+    .snapshot-doc-card {
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .snapshot-doc-thumb {
+      width: 96px;
+      height: 72px;
+      border-radius: 8px;
+      background: #020617;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      object-fit: cover;
+      flex-shrink: 0;
+    }
+    .snapshot-doc-info {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
     }
 
     .code-box {
       background: #020617;
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
       padding: 12px;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-size: 11px;
       line-height: 1.5;
       color: #38bdf8;
-      max-height: 240px;
+      max-height: 210px;
       overflow-y: auto;
       white-space: pre-wrap;
       word-break: break-all;
@@ -529,8 +740,9 @@
 
     .modal-actions {
       display: flex;
-      gap: 10px;
+      gap: 8px;
       justify-content: flex-end;
+      flex-wrap: wrap;
     }
 
     /* WebXR Start Session Overlay */
@@ -550,27 +762,29 @@
       text-align: center;
     }
 
+    /* Lowered Hero Logo so top tips of droplet show in entirety */
     .logo-hero {
       width: 96px;
       height: 96px;
-      border-radius: 24px;
-      background: #0f172a;
-      border: 2px solid rgba(245, 158, 11, 0.5);
+      padding: 10px 6px 2px 6px;
+      border-radius: 22px;
+      background: #ffffff;
+      border: 2px solid rgba(245, 158, 11, 0.6);
       display: flex;
       align-items: center;
       justify-content: center;
-      margin-bottom: 20px;
+      margin-bottom: 16px;
       box-shadow: 0 12px 36px rgba(0, 0, 0, 0.6);
-      overflow: hidden;
     }
     .logo-hero img {
       width: 100%;
       height: 100%;
       object-fit: contain;
+      transform: translateY(2px);
     }
 
     .hero-title {
-      font-size: 24px;
+      font-size: 22px;
       font-weight: 800;
       color: #f8fafc;
       margin-bottom: 8px;
@@ -578,27 +792,27 @@
     }
 
     .hero-subtitle {
-      font-size: 14px;
+      font-size: 13px;
       color: #94a3b8;
       max-width: 420px;
       line-height: 1.5;
-      margin-bottom: 28px;
+      margin-bottom: 22px;
     }
 
     .feature-tags {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 6px;
       justify-content: center;
       max-width: 440px;
-      margin-bottom: 32px;
+      margin-bottom: 24px;
     }
     .feature-tag {
       font-size: 11px;
       font-weight: 600;
-      padding: 6px 12px;
+      padding: 5px 10px;
       border-radius: 9999px;
-      background: rgba(30, 41, 59, 0.8);
+      background: rgba(30, 41, 59, 0.85);
       border: 1px solid rgba(255, 255, 255, 0.1);
       color: #cbd5e1;
     }
@@ -607,9 +821,9 @@
       background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
       border: 2px solid #fbbf24;
       color: #0f172a;
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 800;
-      padding: 16px 36px;
+      padding: 14px 30px;
       border-radius: 16px;
       cursor: pointer;
       display: inline-flex;
@@ -617,7 +831,7 @@
       gap: 10px;
       box-shadow: 0 8px 30px rgba(245, 158, 11, 0.4);
       transition: all 0.2s ease;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
     .btn-launch-ar:hover {
       transform: translateY(-2px);
@@ -625,15 +839,16 @@
     }
 
     .btn-launch-fallback {
-      background: transparent;
+      background: rgba(30, 41, 59, 0.7);
       border: 1px solid rgba(255, 255, 255, 0.2);
-      color: #94a3b8;
-      font-size: 13px;
+      color: #e2e8f0;
+      font-size: 12px;
       font-weight: 600;
-      padding: 10px 20px;
+      padding: 10px 18px;
       border-radius: 12px;
       cursor: pointer;
       transition: all 0.15s ease;
+      margin-bottom: 8px;
     }
     .btn-launch-fallback:hover {
       color: #fff;
@@ -644,6 +859,9 @@
 <body>
 
   <div id="app-container">
+    <!-- Camera Shutter Flash Overlay -->
+    <div id="shutter-flash"></div>
+
     <!-- WebXR 3D Canvas -->
     <canvas id="webxr-canvas"></canvas>
 
@@ -654,6 +872,33 @@
       <div class="crosshair-target">
         <div class="crosshair-circle"></div>
         <div class="crosshair-dot"></div>
+      </div>
+    </div>
+
+    <!-- Captured 2D Snapshot Floating Pill (Bottom-Left Corner) -->
+    <div id="snapshot-pill" class="interactive" title="Click to view linked 2D room snapshot & export options">
+      <img id="snapshot-pill-img" src="" alt="Room Snapshot">
+      <div class="snapshot-pill-meta">
+        <span class="snapshot-pill-title">2D Snapshot Linked</span>
+        <span id="snapshot-pill-sub" class="snapshot-pill-sub">Linked to coordinates</span>
+      </div>
+    </div>
+
+    <!-- Persistent 2D Top-Down Perimeter Minimap Corner Overlay -->
+    <div id="minimap-panel" class="interactive" title="Live 2D Top-Down Perimeter Map">
+      <div class="minimap-header">
+        <div class="minimap-title">
+          <span id="minimap-status-dot" class="minimap-status-dot"></span>
+          <span>2D Floor Map</span>
+        </div>
+        <button id="btn-toggle-minimap" class="minimap-toggle-btn" type="button">Expand</button>
+      </div>
+      <div id="minimap-canvas-wrap">
+        <canvas id="minimap-canvas" width="240" height="220"></canvas>
+      </div>
+      <div class="minimap-footer">
+        <span id="minimap-footer-status">Tracing Walls...</span>
+        <span id="minimap-footer-scale">Top-Down X/Z</span>
       </div>
     </div>
 
@@ -680,18 +925,21 @@
           </div>
 
           <div class="top-actions">
+            <button id="btn-demo-room" class="btn-icon-sm" style="color: #fbbf24; border-color: rgba(245, 158, 11, 0.4);" title="Plot Sample Room Perimeter & Close Loop">
+              <span>Demo Scan</span>
+            </button>
             <button id="btn-toggle-unit" class="btn-icon-sm" title="Toggle Units (Ft/M)">
-              <span id="unit-indicator" style="font-size: 11px; font-weight: 800;">FT</span>
+              <span id="unit-indicator">FT</span>
             </button>
             <button id="btn-help" class="btn-icon-sm" title="Scanner Guide">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <circle cx="12" cy="12" r="10"/>
                 <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
                 <line x1="12" y1="17" x2="12.01" y2="17"/>
               </svg>
             </button>
             <button id="btn-return-app" class="btn-icon-sm" title="Return to App">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <line x1="18" y1="6" x2="6" y2="18"/>
                 <line x1="6" y1="6" x2="18" y2="18"/>
               </svg>
@@ -730,7 +978,7 @@
             <line x1="12" y1="16" x2="12" y2="12"/>
             <line x1="12" y1="8" x2="12.01" y2="8"/>
           </svg>
-          <span id="hud-guidance-text">Point camera at floor boundary corners and tap Drop Point.</span>
+          <span id="hud-guidance-text">Point camera at floor boundary corners and tap Drop Point. Watch the 2D Map in the corner!</span>
         </div>
 
         <!-- Zone 2c: Fallback Calibration Bar (shown only in camera fallback) -->
@@ -743,7 +991,7 @@
             </div>
           </div>
           <div style="font-size: 10px; color: #64748b;">
-            Tap two points along a known object (e.g., a 3-ft standard doorway or 12-inch tile) to calibrate scale.
+            Tap corners on the viewport or tap &quot;Demo Scan&quot; to test automatic perimeter closure &amp; visual snapshot export.
           </div>
         </div>
       </div>
@@ -752,7 +1000,7 @@
       <div class="hud-bottom-bar interactive">
         <div class="primary-action-row">
           <button id="btn-undo" class="btn-secondary" title="Remove Last Pin" disabled>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="1 4 1 10 7 10"/>
               <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>
             </svg>
@@ -767,14 +1015,14 @@
           </button>
 
           <button id="btn-close-room" class="btn-success-close">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
               <polyline points="20 6 9 17 4 12"/>
             </svg>
             <span>Close Room</span>
           </button>
 
           <button id="btn-reset" class="btn-secondary" title="Reset All Points">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
             </svg>
             <span>Reset</span>
@@ -782,27 +1030,36 @@
         </div>
 
         <div class="secondary-action-row">
+          <!-- Capture 2D Snapshot Button -->
+          <button id="btn-capture-snapshot" class="btn-pill-control" style="background: rgba(14, 165, 233, 0.22); border-color: rgba(56, 189, 248, 0.55); color: #38bdf8;">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+              <circle cx="12" cy="13" r="4"/>
+            </svg>
+            <span id="snapshot-btn-label">Capture 2D Snapshot</span>
+          </button>
+
           <button id="btn-export-json" class="btn-pill-control">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
               <polyline points="7 10 12 15 17 10"/>
               <line x1="12" y1="15" x2="12" y2="3"/>
             </svg>
-            <span>Export JSON</span>
+            <span>Export (JSON / CSV / PDF)</span>
           </button>
 
           <button id="btn-send-to-intake" class="btn-pill-control" style="background: rgba(245, 158, 11, 0.25); border-color: rgba(245, 158, 11, 0.5); color: #fbbf24;">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="9 11 12 14 22 4"/>
               <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
             </svg>
-            <span>Import to Claim Quote</span>
+            <span>Append to Intake</span>
           </button>
 
           <button id="btn-switch-engine" class="btn-pill-control">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
-              <circle cx="12" cy="13" r="4"/>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="23 4 23 10 17 10"/>
+              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
             </svg>
             <span id="engine-switch-label">Fallback Mode</span>
           </button>
@@ -817,63 +1074,109 @@
       </div>
       <h1 class="hero-title">Spatial Room Scanner</h1>
       <p class="hero-subtitle">
-        Map real-world room boundaries, perimeter footage, and floor area in real time for IICRC S500 claims and on-site restoration quotes.
+        Map real-world room boundaries with live 2D Top-Down Floor Plan visualization, 2D Visual Snapshot documentation, and JSON/CSV/PDF report exports.
       </p>
 
       <div class="feature-tags">
         <span class="feature-tag">WebXR AR Hit-Testing</span>
-        <span class="feature-tag">2D Shoelace Math</span>
-        <span class="feature-tag">Euclidean Distances</span>
-        <span class="feature-tag">iOS Safari Fallback</span>
-        <span class="feature-tag">Offline PWA</span>
+        <span class="feature-tag">Live 2D Top-Down Map</span>
+        <span class="feature-tag">2D Camera Snapshot Link</span>
+        <span class="feature-tag">JSON / CSV / PDF Export</span>
+        <span class="feature-tag">Auto Intake Append</span>
       </div>
 
       <button id="btn-start-ar" class="btn-launch-ar">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
           <polygon points="5 3 19 12 5 21 5 3"/>
         </svg>
         <span>Launch 3D Room Scanner</span>
       </button>
 
       <button id="btn-start-camera-fallback" class="btn-launch-fallback">
-        Camera Fallback Mode (For non-WebXR / iOS Safari)
+        Interactive Camera / Canvas Mode (Non-WebXR &amp; Desktop)
       </button>
     </div>
 
-    <!-- Export JSON Modal -->
+    <!-- Multi-Format Export Modal (JSON / CSV / PDF + Linked 2D Snapshot) -->
     <div id="modal-export" class="modal-overlay">
       <div class="modal-content glass-panel">
         <div class="modal-header">
           <div class="modal-title">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polyline points="16 18 22 12 16 6"/>
-              <polyline points="8 6 2 12 8 18"/>
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+              <line x1="16" y1="13" x2="8" y2="13"/>
+              <line x1="16" y1="17" x2="8" y2="17"/>
             </svg>
-            <span>Spatial Room Coordinates</span>
+            <span>Export Spatial Data &amp; Visual Documentation</span>
           </div>
           <button id="btn-close-modal" class="btn-icon-sm">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <line x1="18" y1="6" x2="6" y2="18"/>
               <line x1="6" y1="6" x2="18" y2="18"/>
             </svg>
           </button>
         </div>
 
-        <div style="font-size: 12px; color: #94a3b8;">
-          Room geometry, wall perimeter segments, Euclidean distances, and 2D Shoelace floor area calculated from camera spatial anchors:
+        <!-- Linked 2D Room Snapshot Documentation Card -->
+        <div class="snapshot-doc-card">
+          <img id="export-snapshot-preview" class="snapshot-doc-thumb" src="" alt="2D Room Snapshot">
+          <div class="snapshot-doc-info">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
+              <span style="font-size: 12px; font-weight: 800; color: #38bdf8;">Linked 2D Camera Snapshot</span>
+              <span id="export-snapshot-badge" style="font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.4);">
+                Linked to JSON
+              </span>
+            </div>
+            <div id="export-snapshot-meta" style="font-size: 11px; color: #94a3b8; line-height: 1.35;">
+              Composite 2D room snapshot with traced perimeter walls &amp; 2D floor plan stamp linked to exported coordinates.
+            </div>
+            <div style="display: flex; gap: 6px; margin-top: 4px;">
+              <button id="btn-modal-retake-snapshot" type="button" class="btn-pill-control" style="padding: 4px 9px; font-size: 10px; background: rgba(14, 165, 233, 0.2); border-color: rgba(56, 189, 248, 0.4); color: #38bdf8;">
+                Capture / Update Snapshot
+              </button>
+              <button id="btn-modal-download-snapshot" type="button" class="btn-pill-control" style="padding: 4px 9px; font-size: 10px;">
+                Download Image (.jpg)
+              </button>
+            </div>
+          </div>
         </div>
 
+        <!-- Export Format Selector Tabs (JSON | CSV | PDF Report) -->
+        <div class="export-tabs">
+          <button id="tab-export-json" type="button" class="export-tab-btn active">
+            <span>JSON Coordinates</span>
+          </button>
+          <button id="tab-export-csv" type="button" class="export-tab-btn">
+            <span>CSV Spreadsheet</span>
+          </button>
+          <button id="tab-export-pdf" type="button" class="export-tab-btn">
+            <span>PDF Forensic Report</span>
+          </button>
+        </div>
+
+        <div id="export-format-desc" style="font-size: 11px; color: #94a3b8;">
+          Structured spatial coordinates, wall segments, 2D Shoelace area, and linked 2D snapshot metadata:
+        </div>
+
+        <!-- Preview Code / Report Box -->
         <div id="json-code-box" class="code-box">{}</div>
 
         <div class="modal-actions">
-          <button id="btn-copy-json" class="btn-secondary" style="flex: 0 0 auto;">
-            Copy JSON
+          <button id="btn-copy-export" class="btn-secondary" style="flex: 0 0 auto;">
+            Copy Content
           </button>
           <button id="btn-download-json" class="btn-secondary" style="flex: 0 0 auto;">
-            Download File
+            Download JSON
           </button>
-          <button id="btn-confirm-intake" class="btn-secondary" style="background: #f59e0b; color: #0f172a; font-weight: 700; flex: 0 0 auto;">
-            Apply to Claim Intake
+          <button id="btn-download-csv" class="btn-secondary" style="flex: 0 0 auto; background: rgba(14, 165, 233, 0.25); border-color: rgba(56, 189, 248, 0.5); color: #38bdf8;">
+            Download CSV
+          </button>
+          <button id="btn-export-pdf" class="btn-secondary" style="flex: 0 0 auto; background: rgba(16, 185, 129, 0.25); border-color: rgba(52, 211, 153, 0.5); color: #34d399;">
+            Export PDF Report
+          </button>
+          <button id="btn-confirm-intake" class="btn-secondary" style="background: #f59e0b; color: #0f172a; font-weight: 800; flex: 0 0 auto;">
+            Append to Intake
           </button>
         </div>
       </div>
@@ -884,10 +1187,10 @@
       <div class="modal-content glass-panel">
         <div class="modal-header">
           <div class="modal-title">
-            <span>How to Measure Rooms with AR</span>
+            <span>How to Measure &amp; Document Rooms</span>
           </div>
           <button id="btn-close-help" class="btn-icon-sm">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <line x1="18" y1="6" x2="6" y2="18"/>
               <line x1="6" y1="6" x2="18" y2="18"/>
             </svg>
@@ -896,20 +1199,16 @@
 
         <div style="display: flex; flex-direction: column; gap: 12px; font-size: 13px; color: #cbd5e1; line-height: 1.5;">
           <div>
-            <strong style="color: #38bdf8;">1. Scan the Room Base:</strong>
-            <p style="color: #94a3b8; font-size: 12px;">Move your device slowly while pointing at floor joints and baseboards until the glowing reticle locks onto surfaces.</p>
+            <strong style="color: #38bdf8;">1. Watch the 2D Top-Down Map:</strong>
+            <p style="color: #94a3b8; font-size: 12px;">As you walk the room and place markers, the persistent 2D Floor Map in the bottom-right corner renders your traced perimeter, wall lengths, and live camera position in real time.</p>
           </div>
           <div>
-            <strong style="color: #f59e0b;">2. Drop Wall Pins:</strong>
-            <p style="color: #94a3b8; font-size: 12px;">Tap <strong>Drop Point</strong> at each room corner sequentially clockwise or counter-clockwise.</p>
+            <strong style="color: #f59e0b;">2. Capture 2D Visual Snapshot:</strong>
+            <p style="color: #94a3b8; font-size: 12px;">Tap <strong>Capture 2D Snapshot</strong> at any time to capture a forensic 2D image of the current camera/room view with the traced perimeter and 2D floor map stamped onto the image and linked to your JSON coordinates.</p>
           </div>
           <div>
-            <strong style="color: #34d399;">3. Close Perimeter Loop:</strong>
-            <p style="color: #94a3b8; font-size: 12px;">When you return near your first corner (or have &ge;3 corners mapped), tap <strong>Close Room</strong>. The app computes the exact floor area using the 2D Shoelace algorithm.</p>
-          </div>
-          <div>
-            <strong style="color: #f8fafc;">4. Send to Insurance Quote:</strong>
-            <p style="color: #94a3b8; font-size: 12px;">Tap <strong>Import to Claim Quote</strong> to immediately transfer SF &amp; LF measurements to your IICRC S500 estimate.</p>
+            <strong style="color: #34d399;">3. Export JSON, CSV, or PDF Report:</strong>
+            <p style="color: #94a3b8; font-size: 12px;">Open the Export dialog to download raw JSON (with linked snapshot image data), a spreadsheet-ready CSV, or a formatted PDF Forensic Room Report.</p>
           </div>
         </div>
 
@@ -924,7 +1223,7 @@
   </div>
 
   <!-- -------------------------------------------------------------
-       Single-File Application Logic (WebXR + Fallback Computer Vision)
+       Single-File Application Logic (WebXR + Fallback + 2D Map + Snapshot + CSV/PDF Export)
        ------------------------------------------------------------- -->
   <script>
     (function () {
@@ -933,18 +1232,21 @@
       // --- Units & State ---
       const UNIT_FEET = 'feet';
       const UNIT_METERS = 'meters';
-      let currentUnit = UNIT_FEET; // 'feet' or 'meters'
-
-      // Application Engine Modes: 'webxr' or 'fallback'
+      let currentUnit = UNIT_FEET;
       let activeEngine = 'webxr';
+      let activeExportTab = 'json'; // 'json' | 'csv' | 'pdf'
 
       // Spatial State
-      let points = []; // Array of THREE.Vector3 (or {x, y, z})
+      let points = []; // Array of THREE.Vector3 (WebXR)
       let wallLines = []; // Array of THREE.Line
-      let pointMeshes = []; // Array of THREE.Mesh
-      let labelSprites = []; // Array of THREE.Sprite (billboard text)
+      let pointMeshes = []; // Array of THREE.Group
+      let labelSprites = []; // Array of THREE.Sprite
       let floorPolygonMesh = null;
       let isRoomClosed = false;
+
+      // Visual Documentation Snapshots State
+      let capturedSnapshots = []; // Array of { snapshotId, capturedAt, mimeType, resolution, linkedCoordinateLabels, dataUrl }
+      let primarySnapshot = null;
 
       // WebXR Handles
       let xrSession = null;
@@ -964,10 +1266,42 @@
       const cameraVideo = document.getElementById('camera-video');
       const fallbackCanvas = document.getElementById('fallback-canvas');
       let fallbackCtx = fallbackCanvas.getContext('2d');
-      let fallbackPoints = []; // 2D canvas coordinates {x, y}
-      let fallbackScaleFactor = 0.015; // ft per pixel (calibrated)
-      let isCalibratingScale = false;
-      let calibrationPoints = [];
+      let fallbackPoints = [];
+      let fallbackHoverPoint = null;
+      let fallbackScaleFactor = 0.015; // meters per pixel
+
+      // 2D Top-Down Minimap Elements
+      const minimapPanel = document.getElementById('minimap-panel');
+      const minimapCanvas = document.getElementById('minimap-canvas');
+      const minimapCtx = minimapCanvas.getContext('2d');
+      const minimapStatusDot = document.getElementById('minimap-status-dot');
+      const minimapFooterStatus = document.getElementById('minimap-footer-status');
+      const minimapFooterScale = document.getElementById('minimap-footer-scale');
+      const btnToggleMinimap = document.getElementById('btn-toggle-minimap');
+      let isMinimapExpanded = false;
+
+      // Snapshot DOM Elements
+      const shutterFlash = document.getElementById('shutter-flash');
+      const btnCaptureSnapshot = document.getElementById('btn-capture-snapshot');
+      const snapshotBtnLabel = document.getElementById('snapshot-btn-label');
+      const snapshotPill = document.getElementById('snapshot-pill');
+      const snapshotPillImg = document.getElementById('snapshot-pill-img');
+      const snapshotPillSub = document.getElementById('snapshot-pill-sub');
+      const exportSnapshotPreview = document.getElementById('export-snapshot-preview');
+      const exportSnapshotBadge = document.getElementById('export-snapshot-badge');
+      const exportSnapshotMeta = document.getElementById('export-snapshot-meta');
+      const btnModalRetakeSnapshot = document.getElementById('btn-modal-retake-snapshot');
+      const btnModalDownloadSnapshot = document.getElementById('btn-modal-download-snapshot');
+
+      // Export Modal Tabs & Buttons
+      const tabExportJson = document.getElementById('tab-export-json');
+      const tabExportCsv = document.getElementById('tab-export-csv');
+      const tabExportPdf = document.getElementById('tab-export-pdf');
+      const exportFormatDesc = document.getElementById('export-format-desc');
+      const btnCopyExport = document.getElementById('btn-copy-export');
+      const btnDownloadJson = document.getElementById('btn-download-json');
+      const btnDownloadCsv = document.getElementById('btn-download-csv');
+      const btnExportPdf = document.getElementById('btn-export-pdf');
 
       // DOM Elements
       const startScreen = document.getElementById('start-screen');
@@ -979,6 +1313,7 @@
       const btnSwitchEngine = document.getElementById('btn-switch-engine');
       const btnToggleUnit = document.getElementById('btn-toggle-unit');
       const unitIndicator = document.getElementById('unit-indicator');
+      const btnDemoRoom = document.getElementById('btn-demo-room');
 
       const statPoints = document.getElementById('stat-points');
       const statCurrentWall = document.getElementById('stat-current-wall');
@@ -1005,6 +1340,441 @@
       const refLengthInput = document.getElementById('reference-length-input');
 
       // -------------------------------------------------------------
+      // Minimap Expand / Collapse Toggle
+      // -------------------------------------------------------------
+      btnToggleMinimap.addEventListener('click', (e) => {
+        e.stopPropagation();
+        isMinimapExpanded = !isMinimapExpanded;
+        if (isMinimapExpanded) {
+          minimapPanel.classList.add('expanded');
+          btnToggleMinimap.textContent = 'Compact';
+        } else {
+          minimapPanel.classList.remove('expanded');
+          btnToggleMinimap.textContent = 'Expand';
+        }
+        setTimeout(renderTopDownMinimap, 50);
+      });
+
+      // -------------------------------------------------------------
+      // 2D Snapshot Capture from Current Camera / Viewport
+      // -------------------------------------------------------------
+      function captureRoomSnapshot(silent) {
+        renderTopDownMinimap();
+        if (activeEngine !== 'webxr') {
+          drawFallbackOverlay();
+        } else if (renderer && scene && camera) {
+          renderer.render(scene, camera);
+        }
+
+        const snapW = 800;
+        const snapH = 600;
+        const snapCanvas = document.createElement('canvas');
+        snapCanvas.width = snapW;
+        snapCanvas.height = snapH;
+        const ctx = snapCanvas.getContext('2d');
+
+        // 1. Base Background
+        ctx.fillStyle = '#070d19';
+        ctx.fillRect(0, 0, snapW, snapH);
+
+        // 2. Draw Live Camera Video Stream if available
+        if (
+          activeEngine === 'fallback' &&
+          cameraVideo &&
+          cameraVideo.readyState >= 2 &&
+          cameraVideo.videoWidth > 0
+        ) {
+          try {
+            ctx.drawImage(cameraVideo, 0, 0, snapW, snapH);
+          } catch (e) {
+            console.warn('Video frame draw fallback:', e);
+          }
+        } else if (activeEngine === 'webxr' && renderer && renderer.domElement) {
+          try {
+            ctx.drawImage(renderer.domElement, 0, 0, snapW, snapH);
+          } catch (e) {
+            console.warn('WebGL canvas draw fallback:', e);
+          }
+        }
+
+        // 3. Draw 2D Overlay Canvas (Perimeter walls, corner pins, segment labels)
+        if (fallbackCanvas && fallbackCanvas.width > 0 && fallbackCanvas.height > 0) {
+          try {
+            ctx.drawImage(fallbackCanvas, 0, 0, snapW, snapH);
+          } catch (e) {
+            console.warn('Overlay draw warning:', e);
+          }
+        }
+
+        // 4. Composite 2D Top-Down Floor Map in Bottom-Right Picture-in-Picture (PiP) Box
+        if (minimapCanvas && minimapCanvas.width > 0) {
+          const pipW = 190;
+          const pipH = 175;
+          const pipX = snapW - pipW - 18;
+          const pipY = snapH - pipH - 64;
+
+          ctx.fillStyle = 'rgba(9, 14, 26, 0.92)';
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(pipX - 4, pipY - 22, pipW + 8, pipH + 26, 10);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#e2e8f0';
+          ctx.font = 'bold 11px -apple-system, sans-serif';
+          ctx.textAlign = 'left';
+          ctx.fillText('2D TOP-DOWN FLOOR MAP', pipX + 4, pipY - 7);
+
+          ctx.drawImage(minimapCanvas, pipX, pipY, pipW, pipH);
+        }
+
+        // 5. Forensic Metadata Stamp Banner along Bottom
+        ctx.fillStyle = 'rgba(11, 17, 32, 0.92)';
+        ctx.fillRect(0, snapH - 48, snapW, 48);
+        ctx.strokeStyle = 'rgba(245, 158, 11, 0.6)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(0, snapH - 48);
+        ctx.lineTo(snapW, snapH - 48);
+        ctx.stroke();
+
+        const activePts = activeEngine === 'webxr' ? points : fallbackPoints;
+        const ptsCount = activePts.length;
+        const perimM = activeEngine === 'webxr'
+          ? calculateTotalPerimeter(points, isRoomClosed)
+          : calculateTotalPerimeter(fallbackPoints, isRoomClosed) * fallbackScaleFactor;
+        const areaM2 = ptsCount >= 3
+          ? (activeEngine === 'webxr'
+              ? calculateShoelaceArea(points)
+              : calculateShoelaceArea(fallbackPoints) * fallbackScaleFactor * fallbackScaleFactor)
+          : 0;
+        const areaFt2 = (areaM2 * 10.7639).toFixed(1);
+        const perimFt = (perimM * 3.28084).toFixed(1);
+
+        const snapId = `snap-${Date.now()}`;
+        const isoNow = new Date().toISOString();
+
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = 'bold 12px -apple-system, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(
+          `RESTORE & RENEW — SPATIAL ROOM VISUAL DOCUMENTATION (${snapId})`,
+          16,
+          snapH - 27
+        );
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '600 11px ui-monospace, monospace';
+        ctx.fillText(
+          `Area: ${areaFt2} SF (${areaM2.toFixed(2)} m²) | Perimeter: ${perimFt} LF (${perimM.toFixed(2)} m) | Corners: ${ptsCount} | ${isoNow}`,
+          16,
+          snapH - 10
+        );
+
+        const dataUrl = snapCanvas.toDataURL('image/jpeg', 0.86);
+        const linkedLabels = activePts.map((_, i) => `P${i + 1}`);
+
+        const snapRecord = {
+          snapshotId: snapId,
+          capturedAt: isoNow,
+          mimeType: 'image/jpeg',
+          resolution: `${snapW}x${snapH}`,
+          linkedCoordinateLabels: linkedLabels,
+          dataUrl: dataUrl,
+        };
+
+        primarySnapshot = snapRecord;
+        capturedSnapshots.push(snapRecord);
+        if (capturedSnapshots.length > 5) {
+          capturedSnapshots.shift();
+        }
+
+        // Update HUD Snapshot Pill & Export Modal Preview
+        snapshotPill.style.display = 'flex';
+        snapshotPillImg.src = dataUrl;
+        snapshotPillSub.textContent = `${snapId} · ${ptsCount} pts`;
+        snapshotBtnLabel.textContent = `Snapshot Linked (${capturedSnapshots.length})`;
+
+        exportSnapshotPreview.src = dataUrl;
+        exportSnapshotBadge.textContent = `Linked: ${snapId}`;
+        exportSnapshotMeta.textContent = `Captured at ${new Date(isoNow).toLocaleTimeString()} (${snapW}×${snapH} JPG) and linked to ${ptsCount} spatial corner coordinate(s).`;
+
+        if (!silent) {
+          // Visual camera shutter flash
+          shutterFlash.style.opacity = '0.75';
+          setTimeout(() => {
+            shutterFlash.style.opacity = '0';
+          }, 180);
+          showToast(`&check; <strong>2D Snapshot Captured!</strong> Image (${snapId}) linked to exported JSON coordinates.`);
+          if (navigator.vibrate) navigator.vibrate([25, 40]);
+        }
+
+        // Broadcast updated scan with linked snapshot
+        const exportPayload = generateExportData();
+        try {
+          localStorage.setItem('restore_renew_last_room_scan', JSON.stringify(exportPayload));
+        } catch (e) {}
+
+        return snapRecord;
+      }
+
+      btnCaptureSnapshot.addEventListener('click', () => {
+        captureRoomSnapshot(false);
+      });
+
+      snapshotPill.addEventListener('click', () => {
+        openExportModal('json');
+      });
+
+      btnModalRetakeSnapshot.addEventListener('click', () => {
+        captureRoomSnapshot(false);
+        refreshExportModalView();
+      });
+
+      btnModalDownloadSnapshot.addEventListener('click', () => {
+        if (!primarySnapshot) {
+          captureRoomSnapshot(true);
+        }
+        if (primarySnapshot && primarySnapshot.dataUrl) {
+          const a = document.createElement('a');
+          a.href = primarySnapshot.dataUrl;
+          a.download = `${primarySnapshot.snapshotId}.jpg`;
+          a.click();
+        }
+      });
+
+      // -------------------------------------------------------------
+      // Persistent 2D Top-Down Perimeter Map Renderer
+      // -------------------------------------------------------------
+      function renderTopDownMinimap() {
+        if (!minimapCtx) return;
+
+        const rect = minimapCanvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(140, Math.floor((rect.width || 168) * dpr));
+        const h = Math.max(120, Math.floor((rect.height || 140) * dpr));
+        if (minimapCanvas.width !== w || minimapCanvas.height !== h) {
+          minimapCanvas.width = w;
+          minimapCanvas.height = h;
+        }
+
+        const ctx = minimapCtx;
+        ctx.save();
+        ctx.clearRect(0, 0, w, h);
+
+        // 1. Subtle Blueprint Grid
+        const gridStep = Math.round(20 * dpr);
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+        ctx.lineWidth = 1;
+        for (let gx = gridStep; gx < w; gx += gridStep) {
+          ctx.beginPath();
+          ctx.moveTo(gx, 0);
+          ctx.lineTo(gx, h);
+          ctx.stroke();
+        }
+        for (let gy = gridStep; gy < h; gy += gridStep) {
+          ctx.beginPath();
+          ctx.moveTo(0, gy);
+          ctx.lineTo(w, gy);
+          ctx.stroke();
+        }
+
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+        ctx.beginPath();
+        ctx.moveTo(w / 2, 0);
+        ctx.lineTo(w / 2, h);
+        ctx.moveTo(0, h / 2);
+        ctx.lineTo(w, h / 2);
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.65)';
+        ctx.font = `bold ${Math.round(9 * dpr)}px -apple-system, sans-serif`;
+        ctx.textAlign = 'left';
+        ctx.fillText('N ▲', 6 * dpr, 12 * dpr);
+
+        // 2. Gather 2D Top-Down Coordinates
+        let rawVertices = [];
+        let liveTarget = null;
+
+        if (activeEngine === 'webxr') {
+          rawVertices = points.map(p => ({ x: p.x, y: p.z }));
+          if (!isRoomClosed && hitPoseAvailable) {
+            liveTarget = { x: currentHitPosition.x, y: currentHitPosition.z };
+          }
+        } else {
+          const cx = (fallbackCanvas.width || window.innerWidth) / 2;
+          const cy = (fallbackCanvas.height || window.innerHeight) / 2;
+          rawVertices = fallbackPoints.map(p => ({
+            x: (p.x - cx) * fallbackScaleFactor,
+            y: (p.y - cy) * fallbackScaleFactor,
+          }));
+          if (!isRoomClosed && fallbackHoverPoint) {
+            liveTarget = {
+              x: (fallbackHoverPoint.x - cx) * fallbackScaleFactor,
+              y: (fallbackHoverPoint.y - cy) * fallbackScaleFactor,
+            };
+          } else if (!isRoomClosed && rawVertices.length > 0) {
+            liveTarget = { x: 0, y: 0 };
+          }
+        }
+
+        if (isRoomClosed) {
+          minimapStatusDot.className = 'minimap-status-dot closed';
+          minimapFooterStatus.textContent = 'Polygon Closed ✓';
+          minimapFooterStatus.style.color = '#34d399';
+        } else {
+          minimapStatusDot.className = 'minimap-status-dot';
+          minimapFooterStatus.textContent = rawVertices.length === 0
+            ? 'Drop P1 to start'
+            : `Tracing (${rawVertices.length} pts)`;
+          minimapFooterStatus.style.color = '#94a3b8';
+        }
+
+        if (rawVertices.length === 0 && !liveTarget) {
+          ctx.fillStyle = 'rgba(148, 163, 184, 0.5)';
+          ctx.font = `600 ${Math.round(10 * dpr)}px -apple-system, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.fillText('Walk & drop corners', w / 2, h / 2 - 6 * dpr);
+          ctx.fillText('to render 2D floor plan', w / 2, h / 2 + 8 * dpr);
+          ctx.restore();
+          return;
+        }
+
+        const allPts = liveTarget ? [...rawVertices, liveTarget] : [...rawVertices];
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        allPts.forEach(p => {
+          if (p.x < minX) minX = p.x;
+          if (p.x > maxX) maxX = p.x;
+          if (p.y < minY) minY = p.y;
+          if (p.y > maxY) maxY = p.y;
+        });
+
+        const spanX = Math.max(maxX - minX, 1.5);
+        const spanY = Math.max(maxY - minY, 1.5);
+        const pad = 24 * dpr;
+        const availW = Math.max(40, w - pad * 2);
+        const availH = Math.max(40, h - pad * 2);
+        const scale = Math.min(availW / spanX, availH / spanY);
+
+        const centerX = (minX + maxX) / 2;
+        const centerY = (minY + maxY) / 2;
+
+        function toMapXY(pt) {
+          return {
+            x: w / 2 + (pt.x - centerX) * scale,
+            y: h / 2 + (pt.y - centerY) * scale,
+          };
+        }
+
+        const mappedPts = rawVertices.map(toMapXY);
+        const mappedLive = liveTarget ? toMapXY(liveTarget) : null;
+
+        if (!isRoomClosed && mappedPts.length >= 3) {
+          ctx.beginPath();
+          ctx.arc(mappedPts[0].x, mappedPts[0].y, 11 * dpr, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(52, 211, 153, 0.55)';
+          ctx.lineWidth = 1.5 * dpr;
+          ctx.setLineDash([3 * dpr, 3 * dpr]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        if (mappedPts.length >= 3) {
+          ctx.beginPath();
+          ctx.moveTo(mappedPts[0].x, mappedPts[0].y);
+          for (let i = 1; i < mappedPts.length; i++) {
+            ctx.lineTo(mappedPts[i].x, mappedPts[i].y);
+          }
+          ctx.closePath();
+          ctx.fillStyle = isRoomClosed
+            ? 'rgba(14, 165, 233, 0.28)'
+            : 'rgba(56, 189, 248, 0.10)';
+          ctx.fill();
+        }
+
+        if (mappedPts.length >= 2) {
+          ctx.beginPath();
+          ctx.moveTo(mappedPts[0].x, mappedPts[0].y);
+          for (let i = 1; i < mappedPts.length; i++) {
+            ctx.lineTo(mappedPts[i].x, mappedPts[i].y);
+          }
+          if (isRoomClosed) {
+            ctx.lineTo(mappedPts[0].x, mappedPts[0].y);
+          }
+          ctx.strokeStyle = isRoomClosed ? '#34d399' : '#38bdf8';
+          ctx.lineWidth = 2.5 * dpr;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.stroke();
+
+          const segCount = isRoomClosed ? mappedPts.length : mappedPts.length - 1;
+          for (let i = 0; i < segCount; i++) {
+            const mp1 = mappedPts[i];
+            const mp2 = mappedPts[(i + 1) % mappedPts.length];
+            const rp1 = rawVertices[i];
+            const rp2 = rawVertices[(i + 1) % rawVertices.length];
+            const distM = Math.hypot(rp2.x - rp1.x, rp2.y - rp1.y);
+            const label = currentUnit === UNIT_FEET
+              ? `${(distM * 3.28084).toFixed(1)}'`
+              : `${distM.toFixed(1)}m`;
+
+            const mx = (mp1.x + mp2.x) / 2;
+            const my = (mp1.y + mp2.y) / 2;
+
+            ctx.font = `bold ${Math.round(8.5 * dpr)}px -apple-system, sans-serif`;
+            const tw = ctx.measureText(label).width;
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+            ctx.fillRect(mx - tw / 2 - 3 * dpr, my - 6 * dpr, tw + 6 * dpr, 12 * dpr);
+
+            ctx.fillStyle = '#e2e8f0';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(label, mx, my);
+          }
+        }
+
+        if (!isRoomClosed && mappedPts.length >= 1 && mappedLive) {
+          const lastPt = mappedPts[mappedPts.length - 1];
+          ctx.beginPath();
+          ctx.moveTo(lastPt.x, lastPt.y);
+          ctx.lineTo(mappedLive.x, mappedLive.y);
+          ctx.strokeStyle = 'rgba(245, 158, 11, 0.85)';
+          ctx.lineWidth = 1.8 * dpr;
+          ctx.setLineDash([4 * dpr, 3 * dpr]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        mappedPts.forEach((pt, idx) => {
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, (idx === 0 ? 5 : 4) * dpr, 0, Math.PI * 2);
+          ctx.fillStyle = idx === 0 ? '#10b981' : '#f59e0b';
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.5 * dpr;
+          ctx.stroke();
+
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = `bold ${Math.round(8 * dpr)}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.fillText(`P${idx + 1}`, pt.x, pt.y - 7 * dpr);
+        });
+
+        if (!isRoomClosed && mappedLive) {
+          ctx.beginPath();
+          ctx.arc(mappedLive.x, mappedLive.y, 4.5 * dpr, 0, Math.PI * 2);
+          ctx.fillStyle = '#38bdf8';
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.5 * dpr;
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+
+      // -------------------------------------------------------------
       // Initial Capability Detection
       // -------------------------------------------------------------
       async function detectCapabilities() {
@@ -1013,7 +1783,7 @@
             const supported = await navigator.xr.isSessionSupported('immersive-ar');
             if (supported) {
               btnStartAR.innerHTML = `
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                   <polygon points="5 3 19 12 5 21 5 3"/>
                 </svg>
                 <span>Launch WebXR AR Scanner</span>
@@ -1025,14 +1795,13 @@
           }
         }
 
-        // WebXR not supported (e.g. standard iOS Safari)
         btnStartAR.style.display = 'none';
         btnStartFallback.className = 'btn-launch-ar';
         btnStartFallback.innerHTML = `
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
             <polygon points="5 3 19 12 5 21 5 3"/>
           </svg>
-          <span>Launch Camera Measure Viewport</span>
+          <span>Launch Interactive Scanner Viewport</span>
         `;
         setEngineBadge('fallback');
       }
@@ -1042,51 +1811,49 @@
         if (mode === 'webxr') {
           engineBadge.className = 'engine-pill webxr';
           engineLabel.textContent = 'WebXR AR Active';
-          engineSwitchLabel.textContent = 'Switch to Camera Fallback';
+          engineSwitchLabel.textContent = 'Switch to Fallback';
           document.getElementById('fallback-viewport').style.display = 'none';
           document.getElementById('webxr-canvas').style.display = 'block';
           scaleCalibrationPanel.style.display = 'none';
         } else {
           engineBadge.className = 'engine-pill fallback';
-          engineLabel.textContent = 'Camera Fallback Mode';
+          engineLabel.textContent = 'Interactive Camera Mode';
           engineSwitchLabel.textContent = 'Switch to WebXR AR';
           document.getElementById('fallback-viewport').style.display = 'block';
           document.getElementById('webxr-canvas').style.display = 'none';
           scaleCalibrationPanel.style.display = 'flex';
-          hudGuidanceText.textContent = 'Center room corners in the crosshair, then tap Drop Point.';
+          hudGuidanceText.textContent = 'Tap floor corners on screen (or tap Drop Point) and watch the 2D Floor Map.';
         }
+        renderTopDownMinimap();
       }
 
       // -------------------------------------------------------------
-      // 3D Scene Initialization
+      // 3D Scene Initialization (preserveDrawingBuffer enabled for snapshots)
       // -------------------------------------------------------------
       function initThreeJS() {
         const canvas = document.getElementById('webxr-canvas');
         scene = new THREE.Scene();
         camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.01, 30);
 
-        // Ambient & Directional Lights
         const ambientLight = new THREE.AmbientLight(0xffffff, 0.9);
         scene.add(ambientLight);
         const dirLight = new THREE.DirectionalLight(0xffffff, 0.6);
         dirLight.position.set(0, 10, 5);
         scene.add(dirLight);
 
-        // WebGL Renderer with XR enabled
         renderer = new THREE.WebGLRenderer({
           canvas: canvas,
           alpha: true,
           antialias: true,
+          preserveDrawingBuffer: true,
           powerPreference: 'high-performance',
         });
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
         renderer.setSize(window.innerWidth, window.innerHeight);
         renderer.xr.enabled = true;
 
-        // Dynamic Reticle (Sleek concentric target ring with inner pulse dot)
         const reticleGroup = new THREE.Group();
 
-        // Outer Ring
         const ringGeo = new THREE.RingGeometry(0.12, 0.14, 36);
         ringGeo.rotateX(-Math.PI / 2);
         const ringMat = new THREE.MeshBasicMaterial({
@@ -1095,25 +1862,31 @@
           transparent: true,
           opacity: 0.9,
         });
-        const outerRing = new THREE.Mesh(ringGeo, ringMat);
-        reticleGroup.add(outerRing);
+        reticleGroup.add(new THREE.Mesh(ringGeo, ringMat));
 
-        // Inner Circle Dot
-        const dotGeo = new THREE.CircleGeometry(0.02, 24);
+        const outerTicksGeo = new THREE.RingGeometry(0.16, 0.17, 16);
+        outerTicksGeo.rotateX(-Math.PI / 2);
+        const outerTicksMat = new THREE.MeshBasicMaterial({
+          color: 0xf59e0b,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.65,
+        });
+        reticleGroup.add(new THREE.Mesh(outerTicksGeo, outerTicksMat));
+
+        const dotGeo = new THREE.CircleGeometry(0.022, 24);
         dotGeo.rotateX(-Math.PI / 2);
         const dotMat = new THREE.MeshBasicMaterial({
           color: 0xf59e0b,
           side: THREE.DoubleSide,
         });
-        const innerDot = new THREE.Mesh(dotGeo, dotMat);
-        reticleGroup.add(innerDot);
+        reticleGroup.add(new THREE.Mesh(dotGeo, dotMat));
 
         reticleGroup.matrixAutoUpdate = false;
         reticleGroup.visible = false;
         scene.add(reticleGroup);
         reticleMesh = reticleGroup;
 
-        // Live Dynamic Guide Line (from last placed point to current reticle)
         const guideGeo = new THREE.BufferGeometry().setFromPoints([
           new THREE.Vector3(0, 0, 0),
           new THREE.Vector3(0, 0, 0)
@@ -1123,7 +1896,7 @@
           dashSize: 0.08,
           gapSize: 0.04,
           transparent: true,
-          opacity: 0.8,
+          opacity: 0.85,
         });
         liveGuideLine = new THREE.Line(guideGeo, guideMat);
         liveGuideLine.visible = false;
@@ -1143,6 +1916,7 @@
           fallbackCanvas.height = window.innerHeight;
           drawFallbackOverlay();
         }
+        renderTopDownMinimap();
       }
 
       // -------------------------------------------------------------
@@ -1165,13 +1939,10 @@
           renderer.xr.setReferenceSpaceType('local-floor');
           await renderer.xr.setSession(session);
 
-          // Get Reference Spaces
           xrRefSpace = await session.requestReferenceSpace('local-floor').catch(async () => {
             return await session.requestReferenceSpace('local');
           });
           xrViewerSpace = await session.requestReferenceSpace('viewer');
-
-          // Initialize Hit-Test Source centered on viewer camera
           xrHitTestSource = await session.requestHitTestSource({ space: xrViewerSpace });
 
           session.addEventListener('end', onXRSessionEnded);
@@ -1194,9 +1965,6 @@
         startScreen.style.display = 'flex';
       }
 
-      // -------------------------------------------------------------
-      // WebXR Hit-Testing Animation Loop
-      // -------------------------------------------------------------
       function onXRFrame(timestamp, frame) {
         if (!frame) return;
 
@@ -1212,7 +1980,6 @@
               currentHitPosition.setFromMatrixPosition(reticleMesh.matrix);
               hitPoseAvailable = true;
 
-              // Update Live Guide Line and Segment Stats
               if (points.length > 0 && !isRoomClosed) {
                 const lastPoint = points[points.length - 1];
                 const guidePositions = new Float32Array([
@@ -1223,15 +1990,13 @@
                 liveGuideLine.computeLineDistances();
                 liveGuideLine.visible = true;
 
-                // Live segment length
                 const distMeters = lastPoint.distanceTo(currentHitPosition);
                 updateCurrentWallStat(distMeters);
 
-                // Proximity snap prompt if near point 0
                 if (points.length >= 3) {
                   const distToStart = currentHitPosition.distanceTo(points[0]);
                   if (distToStart < 0.45) {
-                    hudGuidanceText.textContent = 'Close to initial point! Tap Close Room to calculate area.';
+                    hudGuidanceText.textContent = 'Close to P1! Tap Close Room or Drop Point to seal polygon.';
                   } else {
                     hudGuidanceText.textContent = `Wall ${points.length + 1}: Move to next corner and tap Drop Point.`;
                   }
@@ -1239,6 +2004,8 @@
               } else {
                 liveGuideLine.visible = false;
               }
+
+              renderTopDownMinimap();
             }
           } else {
             reticleMesh.visible = false;
@@ -1261,7 +2028,6 @@
 
         const pointPos = pos ? pos.clone() : currentHitPosition.clone();
 
-        // Check if tapping near starting point to close loop
         if (points.length >= 3) {
           const distToFirst = pointPos.distanceTo(points[0]);
           if (distToFirst < 0.4) {
@@ -1272,10 +2038,8 @@
 
         points.push(pointPos);
 
-        // 1. Create Glowing 3D Anchor Pin Marker
         const markerGroup = new THREE.Group();
 
-        // Spherical Pin Head
         const sphereGeo = new THREE.SphereGeometry(0.038, 24, 24);
         const sphereMat = new THREE.MeshStandardMaterial({
           color: 0xf59e0b,
@@ -1288,14 +2052,11 @@
         sphere.position.y = 0.08;
         markerGroup.add(sphere);
 
-        // Ground Contact Ring
         const ringGeo = new THREE.RingGeometry(0.04, 0.06, 24);
         ringGeo.rotateX(-Math.PI / 2);
         const ringMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide });
-        const ring = new THREE.Mesh(ringGeo, ringMat);
-        markerGroup.add(ring);
+        markerGroup.add(new THREE.Mesh(ringGeo, ringMat));
 
-        // Vertical Pin Stem
         const stemGeo = new THREE.CylinderGeometry(0.006, 0.006, 0.08, 12);
         const stemMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
         const stem = new THREE.Mesh(stemGeo, stemMat);
@@ -1306,7 +2067,6 @@
         scene.add(markerGroup);
         pointMeshes.push(markerGroup);
 
-        // 2. Connect sequential points with THREE.Line
         if (points.length > 1) {
           const prevPoint = points[points.length - 2];
           const lineGeo = new THREE.BufferGeometry().setFromPoints([prevPoint, pointPos]);
@@ -1318,10 +2078,9 @@
           scene.add(line);
           wallLines.push(line);
 
-          // 3. Floating 3D Dimension Billboard Label
           const distanceMeters = prevPoint.distanceTo(pointPos);
           const midPoint = new THREE.Vector3().addVectors(prevPoint, pointPos).multiplyScalar(0.5);
-          midPoint.y += 0.12; // elevate slightly above floor
+          midPoint.y += 0.12;
 
           const labelSprite = createFloatingTextSprite(formatDistance(distanceMeters));
           labelSprite.position.copy(midPoint);
@@ -1329,25 +2088,22 @@
           labelSprites.push(labelSprite);
         }
 
-        // Update UI State
         btnUndo.disabled = false;
         if (points.length >= 3) {
           btnCloseRoom.style.display = 'inline-flex';
         }
         updateStats();
+        renderTopDownMinimap();
 
-        // Haptic feedback
         if (navigator.vibrate) navigator.vibrate(35);
       }
 
-      // Billboard Text Sprite Generator for Three.js
       function createFloatingTextSprite(text) {
         const canvas = document.createElement('canvas');
         canvas.width = 256;
         canvas.height = 96;
         const ctx = canvas.getContext('2d');
 
-        // Dark pill background
         ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
         ctx.roundRect(10, 10, 236, 76, 20);
         ctx.fill();
@@ -1371,14 +2127,32 @@
       }
 
       // -------------------------------------------------------------
-      // Close Room Loop & 2D Shoelace Area Calculation
+      // Close Room Loop & Broadcast Auto-Append Event (with Linked Snapshot)
       // -------------------------------------------------------------
+      function notifyParentRoomClosed() {
+        // Automatically capture a 2D visual documentation snapshot linked to the closed coordinates
+        captureRoomSnapshot(true);
+
+        const data = generateExportData();
+        try {
+          localStorage.setItem('restore_renew_last_room_scan', JSON.stringify(data));
+        } catch (e) {
+          console.warn('localStorage save warning:', e);
+        }
+
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({
+            type: 'ROOM_CLOSED_EVENT',
+            payload: data,
+          }, '*');
+        }
+      }
+
       function closeRoomLoop() {
         if (points.length < 3 || isRoomClosed) return;
 
         isRoomClosed = true;
 
-        // Closing Wall Line from last point to point 0
         const firstPoint = points[0];
         const lastPoint = points[points.length - 1];
 
@@ -1388,7 +2162,6 @@
         scene.add(closingLine);
         wallLines.push(closingLine);
 
-        // Closing dimension label
         const closingDistance = lastPoint.distanceTo(firstPoint);
         const midPoint = new THREE.Vector3().addVectors(lastPoint, firstPoint).multiplyScalar(0.5);
         midPoint.y += 0.12;
@@ -1397,23 +2170,23 @@
         scene.add(labelSprite);
         labelSprites.push(labelSprite);
 
-        // Fill Floor with Semi-Transparent Polygon Mesh
         renderFloorPolygon();
 
-        // Hide guide line and update buttons
         liveGuideLine.visible = false;
         btnCloseRoom.style.display = 'none';
         btnDropPoint.style.display = 'none';
-        hudGuidanceText.innerHTML = `&check; <strong>Room Enclosed!</strong> Area and perimeter calculated. Export or send to claim.`;
+        hudGuidanceText.innerHTML = `&check; <strong>Room Closed &amp; 2D Snapshot Linked!</strong> Prompting to append SF &amp; LF...`;
 
         updateStats();
+        renderTopDownMinimap();
+        notifyParentRoomClosed();
+
         if (navigator.vibrate) navigator.vibrate([40, 50, 40]);
       }
 
       function renderFloorPolygon() {
         if (points.length < 3) return;
 
-        // Construct 2D shape using horizontal X and Z plane coordinates
         const shape = new THREE.Shape();
         shape.moveTo(points[0].x, points[0].z);
         for (let i = 1; i < points.length; i++) {
@@ -1422,10 +2195,8 @@
         shape.closePath();
 
         const shapeGeo = new THREE.ShapeGeometry(shape);
-        // Rotate flat so it aligns with horizontal X/Z floor plane
         shapeGeo.rotateX(Math.PI / 2);
 
-        // Average Y elevation
         let avgY = 0;
         points.forEach(p => avgY += p.y);
         avgY /= points.length;
@@ -1439,7 +2210,7 @@
         });
 
         floorPolygonMesh = new THREE.Mesh(shapeGeo, shapeMat);
-        floorPolygonMesh.position.y = avgY + 0.005; // avoid z-fighting
+        floorPolygonMesh.position.y = avgY + 0.005;
         scene.add(floorPolygonMesh);
       }
 
@@ -1460,7 +2231,7 @@
           area += (xi * zj) - (xj * zi);
         }
 
-        return Math.abs(area) * 0.5; // Area in square meters (or sq units)
+        return Math.abs(area) * 0.5;
       }
 
       function calculateTotalPerimeter(polygonPoints, closed) {
@@ -1512,13 +2283,12 @@
 
         if (activeEngine === 'webxr') {
           perimeterMeters = calculateTotalPerimeter(points, isRoomClosed);
-          if (isRoomClosed && points.length >= 3) {
+          if (points.length >= 3) {
             areaSqMeters = calculateShoelaceArea(points);
           }
         } else {
-          // Fallback Camera Stats (scaled by fallbackScaleFactor)
           perimeterMeters = calculateTotalPerimeter(fallbackPoints, isRoomClosed) * fallbackScaleFactor;
-          if (isRoomClosed && fallbackPoints.length >= 3) {
+          if (fallbackPoints.length >= 3) {
             areaSqMeters = calculateShoelaceArea(fallbackPoints) * (fallbackScaleFactor * fallbackScaleFactor);
           }
         }
@@ -1526,7 +2296,6 @@
         const perimeterFeet = perimeterMeters * 3.28084;
         const areaSqFeet = areaSqMeters * 10.7639;
 
-        // Perimeter
         statPerimeter.textContent = currentUnit === UNIT_FEET
           ? `${perimeterFeet.toFixed(1)} LF`
           : `${perimeterMeters.toFixed(2)} m`;
@@ -1534,13 +2303,16 @@
           ? `${perimeterMeters.toFixed(2)} m`
           : `${perimeterFeet.toFixed(1)} LF`;
 
-        // Area
         statArea.textContent = currentUnit === UNIT_FEET
           ? `${areaSqFeet.toFixed(1)} SF`
           : `${areaSqMeters.toFixed(2)} m²`;
         statAreaSub.textContent = currentUnit === UNIT_FEET
           ? `${areaSqMeters.toFixed(2)} m²`
           : `${areaSqFeet.toFixed(1)} SF`;
+
+        minimapFooterScale.textContent = count >= 3
+          ? `${areaSqFeet.toFixed(0)} SF · ${perimeterFeet.toFixed(0)} LF`
+          : 'Top-Down X/Z';
       }
 
       // -------------------------------------------------------------
@@ -1548,7 +2320,6 @@
       // -------------------------------------------------------------
       function undoLastPoint() {
         if (isRoomClosed) {
-          // Re-open room
           isRoomClosed = false;
           if (floorPolygonMesh) {
             scene.remove(floorPolygonMesh);
@@ -1564,7 +2335,9 @@
           }
           btnCloseRoom.style.display = 'inline-flex';
           btnDropPoint.style.display = 'inline-flex';
+          drawFallbackOverlay();
           updateStats();
+          renderTopDownMinimap();
           return;
         }
 
@@ -1594,12 +2367,10 @@
           btnCloseRoom.style.display = 'none';
         }
         updateStats();
+        renderTopDownMinimap();
       }
 
-      function resetAll() {
-        if (!confirm('Clear all mapped wall markers and reset room?')) return;
-
-        // Reset WebXR scene objects
+      function clearSceneData() {
         pointMeshes.forEach(m => scene.remove(m));
         pointMeshes = [];
         wallLines.forEach(l => scene.remove(l));
@@ -1612,15 +2383,13 @@
         }
         points = [];
         isRoomClosed = false;
-        liveGuideLine.visible = false;
+        if (liveGuideLine) liveGuideLine.visible = false;
 
-        // Reset Fallback objects
         fallbackPoints = [];
         if (fallbackCtx) {
           fallbackCtx.clearRect(0, 0, fallbackCanvas.width, fallbackCanvas.height);
         }
 
-        // Reset HUD controls
         btnUndo.disabled = true;
         btnCloseRoom.style.display = 'none';
         btnDropPoint.style.display = 'inline-flex';
@@ -1628,38 +2397,61 @@
         updateStats();
         statCurrentWall.textContent = '0.0\'';
         statCurrentWallSub.textContent = '0.00 m';
+        renderTopDownMinimap();
+      }
+
+      function resetAll() {
+        clearSceneData();
       }
 
       // -------------------------------------------------------------
-      // Fallback Mode (iOS Safari & Non-WebXR Environments)
+      // Fallback Mode (iOS Safari, Non-WebXR & Desktop Interactive)
       // -------------------------------------------------------------
       async function startCameraFallback() {
         setEngineBadge('fallback');
         startScreen.style.display = 'none';
 
+        fallbackCanvas.width = window.innerWidth;
+        fallbackCanvas.height = window.innerHeight;
+        fallbackCanvas.addEventListener('pointerdown', onFallbackCanvasTap);
+        fallbackCanvas.addEventListener('pointermove', onFallbackCanvasMove);
+
         try {
-          fallbackStream = await navigator.mediaDevices.getUserMedia({
-            video: {
-              facingMode: { ideal: 'environment' },
-              width: { ideal: 1920 },
-              height: { ideal: 1080 },
-            },
-            audio: false,
-          });
-
-          cameraVideo.srcObject = fallbackStream;
-          await cameraVideo.play();
-
-          fallbackCanvas.width = window.innerWidth;
-          fallbackCanvas.height = window.innerHeight;
-
-          // Touch tap on canvas drops marker at touch coordinate
-          fallbackCanvas.addEventListener('pointerdown', onFallbackCanvasTap);
-          drawFallbackOverlay();
+          if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+            fallbackStream = await navigator.mediaDevices.getUserMedia({
+              video: {
+                facingMode: { ideal: 'environment' },
+                width: { ideal: 1920 },
+                height: { ideal: 1080 },
+              },
+              audio: false,
+            });
+            cameraVideo.srcObject = fallbackStream;
+            await cameraVideo.play();
+          }
         } catch (err) {
-          console.error('Camera fallback access failed:', err);
-          hudGuidanceText.innerHTML = '<span style="color: #ef4444;">Camera permission denied. Allow camera in browser settings.</span>';
+          console.info('Live camera stream unavailable; running interactive 2D spatial canvas mode:', err);
+          hudGuidanceText.innerHTML = 'Interactive Canvas Active: Tap corners on screen (or click <strong>Demo Scan</strong>) to map room perimeter.';
         }
+
+        drawFallbackOverlay();
+        renderTopDownMinimap();
+      }
+
+      function onFallbackCanvasMove(e) {
+        if (isRoomClosed) return;
+        const rect = fallbackCanvas.getBoundingClientRect();
+        fallbackHoverPoint = {
+          x: e.clientX - rect.left,
+          y: e.clientY - rect.top,
+        };
+        if (fallbackPoints.length > 0) {
+          const last = fallbackPoints[fallbackPoints.length - 1];
+          const pxDist = Math.hypot(fallbackHoverPoint.x - last.x, fallbackHoverPoint.y - last.y);
+          updateCurrentWallStat(pxDist * fallbackScaleFactor);
+        }
+        drawFallbackOverlay();
+        renderTopDownMinimap();
       }
 
       function onFallbackCanvasTap(e) {
@@ -1668,41 +2460,49 @@
         const x = e.clientX - rect.left;
         const y = e.clientY - rect.top;
 
-        // If close to first point, close loop
         if (fallbackPoints.length >= 3) {
           const p0 = fallbackPoints[0];
           const dist = Math.hypot(x - p0.x, y - p0.y);
-          if (dist < 40) {
+          if (dist < 42) {
             closeFallbackRoom();
             return;
           }
+        }
+
+        if (fallbackPoints.length > 0) {
+          const last = fallbackPoints[fallbackPoints.length - 1];
+          const pxDist = Math.hypot(x - last.x, y - last.y);
+          updateCurrentWallStat(pxDist * fallbackScaleFactor);
         }
 
         fallbackPoints.push({ x, y });
         btnUndo.disabled = false;
         if (fallbackPoints.length >= 3) {
           btnCloseRoom.style.display = 'inline-flex';
+          hudGuidanceText.textContent = `${fallbackPoints.length} corners mapped. Tap P1 or click Close Room to compute area.`;
+        } else {
+          hudGuidanceText.textContent = `Corner P${fallbackPoints.length} placed. Tap next wall corner.`;
         }
 
         drawFallbackOverlay();
         updateStats();
+        renderTopDownMinimap();
         if (navigator.vibrate) navigator.vibrate(30);
       }
 
       function dropFallbackCrosshairPoint() {
         if (isRoomClosed) return;
-        // Point is at screen center
-        const cx = fallbackCanvas.width / 2;
-        const cy = fallbackCanvas.height / 2;
-
-        if (fallbackPoints.length >= 3) {
-          const p0 = fallbackPoints[0];
-          const dist = Math.hypot(cx - p0.x, cy - p0.y);
-          if (dist < 50) {
-            closeFallbackRoom();
-            return;
-          }
-        }
+        const w = fallbackCanvas.width || window.innerWidth;
+        const h = fallbackCanvas.height || window.innerHeight;
+        const offsets = [
+          { dx: -130, dy: -95 },
+          { dx: 135, dy: -95 },
+          { dx: 135, dy: 95 },
+          { dx: -130, dy: 95 },
+        ];
+        const idx = fallbackPoints.length;
+        const cx = w / 2 + (idx < offsets.length ? offsets[idx].dx : (Math.random() - 0.5) * 180);
+        const cy = h / 2 + (idx < offsets.length ? offsets[idx].dy : (Math.random() - 0.5) * 140);
 
         fallbackPoints.push({ x: cx, y: cy });
         btnUndo.disabled = false;
@@ -1712,27 +2512,49 @@
 
         drawFallbackOverlay();
         updateStats();
+        renderTopDownMinimap();
         if (navigator.vibrate) navigator.vibrate(35);
       }
 
       function closeFallbackRoom() {
-        if (fallbackPoints.length < 3) return;
+        if (fallbackPoints.length < 3 || isRoomClosed) return;
         isRoomClosed = true;
         btnCloseRoom.style.display = 'none';
         btnDropPoint.style.display = 'none';
-        hudGuidanceText.innerHTML = `&check; <strong>Room Enclosed!</strong> Area computed via 2D Shoelace formula.`;
+        hudGuidanceText.innerHTML = `&check; <strong>Room Enclosed &amp; 2D Snapshot Linked!</strong> Prompting to append SF &amp; LF...`;
         drawFallbackOverlay();
         updateStats();
+        renderTopDownMinimap();
+        notifyParentRoomClosed();
       }
 
       function drawFallbackOverlay() {
         if (!fallbackCtx) return;
-        fallbackCtx.clearRect(0, 0, fallbackCanvas.width, fallbackCanvas.height);
+        const w = fallbackCanvas.width;
+        const h = fallbackCanvas.height;
+        fallbackCtx.clearRect(0, 0, w, h);
+
+        if (!fallbackStream) {
+          fallbackCtx.strokeStyle = 'rgba(56, 189, 248, 0.07)';
+          fallbackCtx.lineWidth = 1;
+          const step = 48;
+          for (let x = 0; x < w; x += step) {
+            fallbackCtx.beginPath();
+            fallbackCtx.moveTo(x, 0);
+            fallbackCtx.lineTo(x, h);
+            fallbackCtx.stroke();
+          }
+          for (let y = 0; y < h; y += step) {
+            fallbackCtx.beginPath();
+            fallbackCtx.moveTo(0, y);
+            fallbackCtx.lineTo(w, y);
+            fallbackCtx.stroke();
+          }
+        }
 
         const pts = fallbackPoints;
         if (pts.length === 0) return;
 
-        // Draw Polygon Floor Fill if closed
         if (isRoomClosed && pts.length >= 3) {
           fallbackCtx.beginPath();
           fallbackCtx.moveTo(pts[0].x, pts[0].y);
@@ -1740,11 +2562,10 @@
             fallbackCtx.lineTo(pts[i].x, pts[i].y);
           }
           fallbackCtx.closePath();
-          fallbackCtx.fillStyle = 'rgba(14, 165, 233, 0.35)';
+          fallbackCtx.fillStyle = 'rgba(14, 165, 233, 0.32)';
           fallbackCtx.fill();
         }
 
-        // Draw Perimeter Lines
         fallbackCtx.beginPath();
         fallbackCtx.moveTo(pts[0].x, pts[0].y);
         for (let i = 1; i < pts.length; i++) {
@@ -1759,7 +2580,18 @@
         fallbackCtx.lineJoin = 'round';
         fallbackCtx.stroke();
 
-        // Draw Segment Distance Labels
+        if (!isRoomClosed && fallbackHoverPoint && pts.length > 0) {
+          const last = pts[pts.length - 1];
+          fallbackCtx.beginPath();
+          fallbackCtx.moveTo(last.x, last.y);
+          fallbackCtx.lineTo(fallbackHoverPoint.x, fallbackHoverPoint.y);
+          fallbackCtx.strokeStyle = 'rgba(245, 158, 11, 0.75)';
+          fallbackCtx.lineWidth = 2.5;
+          fallbackCtx.setLineDash([6, 4]);
+          fallbackCtx.stroke();
+          fallbackCtx.setLineDash([]);
+        }
+
         const segCount = isRoomClosed ? pts.length : pts.length - 1;
         for (let i = 0; i < segCount; i++) {
           const p1 = pts[i];
@@ -1771,10 +2603,9 @@
           const midX = (p1.x + p2.x) / 2;
           const midY = (p1.y + p2.y) / 2;
 
-          // Draw label background pill
           fallbackCtx.font = 'bold 12px -apple-system, sans-serif';
           const textWidth = fallbackCtx.measureText(labelText).width;
-          fallbackCtx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+          fallbackCtx.fillStyle = 'rgba(15, 23, 42, 0.92)';
           fallbackCtx.strokeStyle = '#38bdf8';
           fallbackCtx.lineWidth = 1.5;
           fallbackCtx.beginPath();
@@ -1788,23 +2619,68 @@
           fallbackCtx.fillText(labelText, midX, midY - 2);
         }
 
-        // Draw Pin Markers
         pts.forEach((p, idx) => {
           fallbackCtx.beginPath();
           fallbackCtx.arc(p.x, p.y, 8, 0, Math.PI * 2);
-          fallbackCtx.fillStyle = '#f59e0b';
+          fallbackCtx.fillStyle = idx === 0 ? '#10b981' : '#f59e0b';
           fallbackCtx.fill();
           fallbackCtx.strokeStyle = '#ffffff';
           fallbackCtx.lineWidth = 2.5;
           fallbackCtx.stroke();
 
-          // Marker Label (P1, P2, etc.)
           fallbackCtx.fillStyle = '#ffffff';
-          fallbackCtx.font = 'bold 10px sans-serif';
+          fallbackCtx.font = 'bold 11px sans-serif';
           fallbackCtx.textAlign = 'center';
-          fallbackCtx.fillText(`P${idx + 1}`, p.x, p.y - 12);
+          fallbackCtx.fillText(`P${idx + 1}`, p.x, p.y - 14);
         });
       }
+
+      // -------------------------------------------------------------
+      // Demo Scan Generator (Instant 4-Corner Room Closure + Snapshot)
+      // -------------------------------------------------------------
+      function runDemoRoomScan() {
+        startScreen.style.display = 'none';
+        if (activeEngine === 'webxr' && !xrSession) {
+          startCameraFallback();
+        }
+        clearSceneData();
+
+        const w = fallbackCanvas.width || window.innerWidth;
+        const h = fallbackCanvas.height || window.innerHeight;
+        const cx = w / 2;
+        const cy = h / 2;
+
+        const demoCorners = [
+          { x: cx - 162, y: cy - 125 },
+          { x: cx + 162, y: cy - 125 },
+          { x: cx + 162, y: cy + 125 },
+          { x: cx - 162, y: cy + 125 },
+        ];
+
+        fallbackPoints = demoCorners;
+        btnUndo.disabled = false;
+        closeFallbackRoom();
+      }
+
+      btnDemoRoom.addEventListener('click', runDemoRoomScan);
+
+      window.addEventListener('message', (event) => {
+        if (!event.data) return;
+        if (event.data.type === 'TRIGGER_DEMO_SCAN') {
+          runDemoRoomScan();
+        } else if (event.data.type === 'CAPTURE_SNAPSHOT_REQUEST') {
+          const snap = captureRoomSnapshot(false);
+          if (window.parent && window.parent !== window) {
+            window.parent.postMessage({
+              type: 'ROOM_SCAN_COMPLETED',
+              payload: generateExportData(),
+              snapshot: snap,
+            }, '*');
+          }
+        } else if (event.data.type === 'RESET_SCANNER') {
+          clearSceneData();
+        }
+      });
 
       // -------------------------------------------------------------
       // Event Handlers & Interactions
@@ -1820,7 +2696,7 @@
           if (hitPoseAvailable) {
             dropSpatialPoint();
           } else {
-            showToast('Scan floor boundary until blue reticle appears.');
+            showToast('Scan floor boundary until blue reticle appears, or tap Demo Scan.');
           }
         } else {
           dropFallbackCrosshairPoint();
@@ -1842,8 +2718,8 @@
         currentUnit = currentUnit === UNIT_FEET ? UNIT_METERS : UNIT_FEET;
         unitIndicator.textContent = currentUnit === UNIT_FEET ? 'FT' : 'M';
         updateStats();
+        renderTopDownMinimap();
 
-        // Update labels in 3D scene
         if (activeEngine === 'webxr') {
           labelSprites.forEach((sprite, idx) => {
             const p1 = points[idx];
@@ -1877,24 +2753,24 @@
         }
       });
 
-      // Scale Calibration Input
       refLengthInput.addEventListener('change', (e) => {
         const val = parseFloat(e.target.value);
         if (!isNaN(val) && val > 0) {
-          // Adjust fallback scale
           const refMeters = currentUnit === UNIT_FEET ? val * 0.3048 : val;
-          fallbackScaleFactor = refMeters / 180; // approximate baseline
+          fallbackScaleFactor = refMeters / 180;
           updateStats();
           drawFallbackOverlay();
+          renderTopDownMinimap();
         }
       });
 
       // -------------------------------------------------------------
-      // Export JSON Coordinates & Inter-App Bridge
+      // Export Data Generators: JSON, CSV, and PDF Report
       // -------------------------------------------------------------
       function generateExportData() {
         const activePoints = activeEngine === 'webxr' ? points : fallbackPoints;
         const ptsCount = activePoints.length;
+        const linkedSnapId = primarySnapshot ? primarySnapshot.snapshotId : undefined;
 
         let perimeterMeters = 0;
         let areaSqMeters = 0;
@@ -1903,16 +2779,17 @@
 
         if (activeEngine === 'webxr') {
           perimeterMeters = calculateTotalPerimeter(points, isRoomClosed);
-          areaSqMeters = isRoomClosed && ptsCount >= 3 ? calculateShoelaceArea(points) : 0;
+          areaSqMeters = ptsCount >= 3 ? calculateShoelaceArea(points) : 0;
           coordsArray = points.map((p, idx) => ({
             index: idx,
             label: `P${idx + 1}`,
             x: parseFloat(p.x.toFixed(3)),
             y: parseFloat(p.y.toFixed(3)),
             z: parseFloat(p.z.toFixed(3)),
+            linkedSnapshotId: linkedSnapId,
           }));
 
-          const segCount = isRoomClosed ? ptsCount : ptsCount - 1;
+          const segCount = isRoomClosed ? ptsCount : Math.max(0, ptsCount - 1);
           for (let i = 0; i < segCount; i++) {
             const p1 = points[i];
             const p2 = points[(i + 1) % ptsCount];
@@ -1926,18 +2803,24 @@
             });
           }
         } else {
+          const cx = (fallbackCanvas.width || window.innerWidth) / 2;
+          const cy = (fallbackCanvas.height || window.innerHeight) / 2;
           perimeterMeters = calculateTotalPerimeter(fallbackPoints, isRoomClosed) * fallbackScaleFactor;
-          areaSqMeters = isRoomClosed && ptsCount >= 3
+          areaSqMeters = ptsCount >= 3
             ? calculateShoelaceArea(fallbackPoints) * (fallbackScaleFactor * fallbackScaleFactor)
             : 0;
           coordsArray = fallbackPoints.map((p, idx) => ({
             index: idx,
             label: `P${idx + 1}`,
+            x: parseFloat(((p.x - cx) * fallbackScaleFactor).toFixed(3)),
+            y: 0,
+            z: parseFloat(((p.y - cy) * fallbackScaleFactor).toFixed(3)),
             pixelX: Math.round(p.x),
             pixelY: Math.round(p.y),
+            linkedSnapshotId: linkedSnapId,
           }));
 
-          const segCount = isRoomClosed ? ptsCount : ptsCount - 1;
+          const segCount = isRoomClosed ? ptsCount : Math.max(0, ptsCount - 1);
           for (let i = 0; i < segCount; i++) {
             const p1 = fallbackPoints[i];
             const p2 = fallbackPoints[(i + 1) % ptsCount];
@@ -1956,13 +2839,14 @@
         const areaSqFeet = areaSqMeters * 10.7639;
         const perimeterFeet = perimeterMeters * 3.28084;
 
-        // Approximate bounding dimensions (Length x Width)
         let estLengthFt = 0;
         let estWidthFt = 0;
         if (wallSegments.length >= 2) {
           const sortedLengths = [...wallSegments].map(w => w.lengthFeet).sort((a, b) => b - a);
           estLengthFt = sortedLengths[0] || 0;
-          estWidthFt = sortedLengths[1] || (areaSqFeet > 0 ? areaSqFeet / estLengthFt : 0);
+          estWidthFt = areaSqFeet > 0 && estLengthFt > 0
+            ? areaSqFeet / estLengthFt
+            : (sortedLengths[1] || 0);
         } else if (areaSqFeet > 0) {
           estLengthFt = Math.sqrt(areaSqFeet);
           estWidthFt = Math.sqrt(areaSqFeet);
@@ -1988,28 +2872,328 @@
           },
           wallSegments: wallSegments,
           spatialCoordinates: coordsArray,
+          visualDocumentation: {
+            hasSnapshot: Boolean(primarySnapshot),
+            primarySnapshotId: primarySnapshot ? primarySnapshot.snapshotId : undefined,
+            capturedAt: primarySnapshot ? primarySnapshot.capturedAt : undefined,
+            mimeType: primarySnapshot ? primarySnapshot.mimeType : undefined,
+            linkedCoordinateLabels: primarySnapshot ? primarySnapshot.linkedCoordinateLabels : [],
+            snapshotDataUrl: primarySnapshot ? primarySnapshot.dataUrl : undefined,
+            snapshots: capturedSnapshots.map(s => ({
+              snapshotId: s.snapshotId,
+              capturedAt: s.capturedAt,
+              mimeType: s.mimeType,
+              resolution: s.resolution,
+              linkedCoordinateLabels: s.linkedCoordinateLabels,
+              dataUrl: s.dataUrl,
+            })),
+          },
         };
       }
 
-      btnExportJson.addEventListener('click', () => {
-        const data = generateExportData();
-        jsonCodeBox.textContent = JSON.stringify(data, null, 2);
+      function generateCSVString(data) {
+        const lines = [];
+        lines.push('SECTION,FIELD,VALUE,UNIT,NOTES');
+        lines.push(`SUMMARY,Application,"${data.application}",,`);
+        lines.push(`SUMMARY,Timestamp,"${data.timestamp}",,`);
+        lines.push(`SUMMARY,Scanner Engine,"${data.engine.toUpperCase()}",,`);
+        lines.push(`SUMMARY,Polygon Closed,"${data.isClosedPolygon ? 'YES' : 'NO'}",,`);
+        lines.push(`SUMMARY,Corner Count,${data.pointsCount},corners,`);
+        lines.push(`SUMMARY,Floor Area (SF),${data.measurements.areaSqFt},SF,2D Shoelace Formula`);
+        lines.push(`SUMMARY,Floor Area (SqM),${data.measurements.areaSqM},m2,2D Shoelace Formula`);
+        lines.push(`SUMMARY,Total Perimeter (LF),${data.measurements.perimeterFeet},LF,Euclidean Sum`);
+        lines.push(`SUMMARY,Total Perimeter (m),${data.measurements.perimeterMeters},m,Euclidean Sum`);
+        lines.push(`SUMMARY,Estimated Length,${data.measurements.estimatedDimensions.lengthFt},ft,Bounding Box`);
+        lines.push(`SUMMARY,Estimated Width,${data.measurements.estimatedDimensions.widthFt},ft,Bounding Box`);
+        lines.push(`SUMMARY,Linked 2D Snapshot ID,"${data.visualDocumentation?.primarySnapshotId || 'NONE'}",,"Captured at ${data.visualDocumentation?.capturedAt || 'N/A'}"`);
+        lines.push('');
+        lines.push('WALL_SEGMENTS,Wall Number,From Corner,To Corner,Length (ft),Length (m)');
+        (data.wallSegments || []).forEach(seg => {
+          lines.push(`WALL,${seg.wallNumber},${seg.from},${seg.to},${seg.lengthFeet},${seg.lengthMeters}`);
+        });
+        lines.push('');
+        lines.push('SPATIAL_COORDINATES,Index,Label,X (m),Y (m),Z (m),Pixel X,Pixel Y,Linked Snapshot ID');
+        (data.spatialCoordinates || []).forEach(c => {
+          lines.push(
+            `COORD,${c.index},${c.label},${c.x ?? 0},${c.y ?? 0},${c.z ?? 0},${c.pixelX ?? ''},${c.pixelY ?? ''},${c.linkedSnapshotId || ''}`
+          );
+        });
+        return lines.join('\n');
+      }
+
+      function generatePDFSummaryPreviewText(data) {
+        const sf = data.measurements.areaSqFt;
+        const lf = data.measurements.perimeterFeet;
+        const airMovers = Math.max(2, 1 + Math.ceil(sf / 50) + Math.floor(lf / 14));
+        const dehum = Math.max(1, Math.ceil((sf * 8) / (50 * 110)));
+
+        let report = `====================================================================\n`;
+        report += `  RESTORE & RENEW — FORENSIC SPATIAL ROOM SCAN & IICRC S500 REPORT\n`;
+        report += `====================================================================\n`;
+        report += `Timestamp:           ${data.timestamp}\n`;
+        report += `Engine Mode:         ${data.engine.toUpperCase()} | Closed Polygon: ${data.isClosedPolygon ? 'YES' : 'NO'}\n`;
+        report += `Linked 2D Snapshot:  ${data.visualDocumentation?.primarySnapshotId || 'Auto-captured'} (${data.visualDocumentation?.capturedAt || 'N/A'})\n\n`;
+        report += `[1] CALCULATED ROOM DIMENSIONS (2D SHOELACE & EUCLIDEAN GEOMETRY)\n`;
+        report += `  • Total Floor Area:      ${sf} SF (${data.measurements.areaSqM} m²)\n`;
+        report += `  • Total Perimeter:       ${lf} LF (${data.measurements.perimeterMeters} m)\n`;
+        report += `  • Bounding Dimensions:   ${data.measurements.estimatedDimensions.lengthFt}' L × ${data.measurements.estimatedDimensions.widthFt}' W × 8.0' H\n`;
+        report += `  • S500 Equipment Sizing: ${dehum} LGR Dehumidifier(s) | ${airMovers} Axial Air Movers\n\n`;
+        report += `[2] WALL SEGMENTS BREAKDOWN (${data.wallSegments.length} WALLS)\n`;
+        data.wallSegments.forEach(w => {
+          report += `  • Wall ${w.wallNumber} (${w.from} -> ${w.to}): ${w.lengthFeet} ft (${w.lengthMeters} m)\n`;
+        });
+        report += `\n[3] SPATIAL ANCHOR COORDINATES & LINKED VISUAL DOCUMENTATION\n`;
+        data.spatialCoordinates.forEach(c => {
+          report += `  • ${c.label}: (X: ${c.x}m, Y: ${c.y}m, Z: ${c.z}m) -> Linked Image: ${c.linkedSnapshotId || 'N/A'}\n`;
+        });
+        report += `\nClick "Export PDF Report" below to open the printable PDF report with embedded 2D room snapshot and floor plan blueprint.`;
+        return report;
+      }
+
+      function generatePrintableReportHTML(data) {
+        const sf = data.measurements.areaSqFt;
+        const lf = data.measurements.perimeterFeet;
+        const airMovers = Math.max(2, 1 + Math.ceil(sf / 50) + Math.floor(lf / 14));
+        const dehum = Math.max(1, Math.ceil((sf * 8) / (50 * 110)));
+        const snapUrl = data.visualDocumentation?.snapshotDataUrl || '';
+
+        const wallRows = (data.wallSegments || [])
+          .map(
+            w => `
+            <tr>
+              <td>Wall ${w.wallNumber}</td>
+              <td>${w.from} &rarr; ${w.to}</td>
+              <td><strong>${w.lengthFeet} ft</strong></td>
+              <td>${w.lengthMeters} m</td>
+            </tr>`
+          )
+          .join('');
+
+        const coordRows = (data.spatialCoordinates || [])
+          .map(
+            c => `
+            <tr>
+              <td><strong>${c.label}</strong></td>
+              <td>${c.x ?? 0} m</td>
+              <td>${c.y ?? 0} m</td>
+              <td>${c.z ?? 0} m</td>
+              <td><code>${c.linkedSnapshotId || 'N/A'}</code></td>
+            </tr>`
+          )
+          .join('');
+
+        return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Restore & Renew — Spatial Room Scan Report (${data.timestamp})</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f172a; margin: 0; padding: 28px; background: #fff; }
+    .header { display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #f59e0b; padding-bottom: 16px; margin-bottom: 20px; }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .brand img { width: 68px; height: 68px; object-fit: contain; padding-top: 6px; }
+    .brand h1 { font-size: 20px; margin: 0; text-transform: uppercase; letter-spacing: 0.5px; }
+    .brand p { font-size: 11px; color: #b45309; font-weight: 700; margin: 4px 0 0 0; letter-spacing: 1px; }
+    .meta { text-align: right; font-size: 11px; color: #475569; line-height: 1.5; }
+    .metrics-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 22px; }
+    .metric-card { border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px; background: #f8fafc; text-align: center; }
+    .metric-label { font-size: 10px; font-weight: 700; text-transform: uppercase; color: #64748b; }
+    .metric-val { font-size: 20px; font-weight: 800; color: #0f172a; margin-top: 4px; }
+    .metric-sub { font-size: 11px; color: #475569; margin-top: 2px; }
+    .section-title { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #0f172a; border-left: 4px solid #f59e0b; padding-left: 8px; margin: 20px 0 10px 0; }
+    .snapshot-box { border: 1px solid #cbd5e1; border-radius: 12px; padding: 12px; background: #0f172a; color: #f8fafc; text-align: center; margin-bottom: 20px; }
+    .snapshot-box img { max-width: 100%; max-height: 340px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.2); }
+    .snapshot-cap { font-size: 11px; color: #cbd5e1; margin-top: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 18px; }
+    th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; }
+    th { background: #f1f5f9; font-weight: 700; color: #334155; font-size: 11px; text-transform: uppercase; }
+    .footer { margin-top: 28px; padding-top: 12px; border-top: 1px solid #e2e8f0; font-size: 10px; color: #64748b; display: flex; justify-content: space-between; }
+    @media print { .no-print { display: none !important; } body { padding: 12px; } }
+  </style>
+</head>
+<body>
+  <div class="no-print" style="margin-bottom: 16px; padding: 10px 16px; background: #fef3c7; border: 1px solid #f59e0b; border-radius: 8px; display: flex; align-items: center; justify-content: space-between;">
+    <span style="font-size: 12px; font-weight: 700; color: #92400e;">Forensic Spatial Room Scan Report — Ready for PDF Export / Print</span>
+    <button onclick="window.print()" style="background: #0f172a; color: #fff; border: none; padding: 8px 16px; border-radius: 6px; font-weight: 700; cursor: pointer;">Print / Save as PDF</button>
+  </div>
+
+  <div class="header">
+    <div class="brand">
+      <img src="/assets/aistudio/IMG_0828_813c32c0.jpeg" alt="Restore & Renew">
+      <div>
+        <h1>Restore &amp; Renew — Spatial Room Scan Report</h1>
+        <p>WATER · MOLD · FIRE · STORM — ANSI/IICRC S500 FORENSIC DOCUMENTATION</p>
+      </div>
+    </div>
+    <div class="meta">
+      <div><strong>Date:</strong> ${new Date(data.timestamp).toLocaleString()}</div>
+      <div><strong>Engine:</strong> ${data.engine.toUpperCase()} (${data.isClosedPolygon ? 'Closed Loop' : 'Open Trace'})</div>
+      <div><strong>Snapshot ID:</strong> ${data.visualDocumentation?.primarySnapshotId || 'N/A'}</div>
+    </div>
+  </div>
+
+  <div class="metrics-grid">
+    <div class="metric-card">
+      <div class="metric-label">Floor Area</div>
+      <div class="metric-val" style="color: #d97706;">${sf} SF</div>
+      <div class="metric-sub">${data.measurements.areaSqM} m² (2D Shoelace)</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Total Perimeter</div>
+      <div class="metric-val" style="color: #0284c7;">${lf} LF</div>
+      <div class="metric-sub">${data.measurements.perimeterMeters} m (${data.pointsCount} Corners)</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Bounding Dimensions</div>
+      <div class="metric-val">${data.measurements.estimatedDimensions.lengthFt}' × ${data.measurements.estimatedDimensions.widthFt}'</div>
+      <div class="metric-sub">Ceiling: 8.0' Standard</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">IICRC S500 Equipment</div>
+      <div class="metric-val" style="color: #059669;">${dehum} LGR / ${airMovers} Fans</div>
+      <div class="metric-sub">Class 2 Drying Baseline</div>
+    </div>
+  </div>
+
+  ${
+    snapUrl
+      ? `<div class="section-title">Visual Documentation — Linked 2D Room Snapshot &amp; Floor Map</div>
+         <div class="snapshot-box">
+           <img src="${snapUrl}" alt="2D Room Snapshot">
+           <div class="snapshot-cap">Linked Snapshot ID: <strong>${data.visualDocumentation.primarySnapshotId}</strong> | Captured: ${data.visualDocumentation.capturedAt} | Linked Corners: ${(data.visualDocumentation.linkedCoordinateLabels || []).join(', ')}</div>
+         </div>`
+      : ''
+  }
+
+  <div class="section-title">Wall Segments Breakdown (${(data.wallSegments || []).length} Walls)</div>
+  <table>
+    <thead>
+      <tr>
+        <th>Wall #</th>
+        <th>Corner Span</th>
+        <th>Length (Feet)</th>
+        <th>Length (Meters)</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${wallRows || '<tr><td colspan="4">No wall segments recorded.</td></tr>'}
+    </tbody>
+  </table>
+
+  <div class="section-title">Spatial Anchor Coordinates &amp; Linked Snapshot Reference</div>
+  <table>
+    <thead>
+      <tr>
+        <th>Corner Label</th>
+        <th>X Coordinate</th>
+        <th>Y Elevation</th>
+        <th>Z Coordinate</th>
+        <th>Linked Snapshot ID</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${coordRows || '<tr><td colspan="5">No spatial coordinates recorded.</td></tr>'}
+    </tbody>
+  </table>
+
+  <div class="footer">
+    <span>Restore &amp; Renew Insurance Auditor · Spatial AR &amp; 2D Shoelace Room Documentation</span>
+    <span>Generated ${new Date().toISOString()}</span>
+  </div>
+</body>
+</html>`;
+      }
+
+      // -------------------------------------------------------------
+      // Export Modal UI Controller
+      // -------------------------------------------------------------
+      function openExportModal(defaultTab) {
+        // Ensure a 2D snapshot is captured and linked whenever opening the export modal
+        if (!primarySnapshot) {
+          captureRoomSnapshot(true);
+        }
+        activeExportTab = defaultTab || 'json';
+        refreshExportModalView();
         modalExport.style.display = 'flex';
+      }
+
+      function refreshExportModalView() {
+        const data = generateExportData();
+
+        tabExportJson.className = `export-tab-btn ${activeExportTab === 'json' ? 'active' : ''}`;
+        tabExportCsv.className = `export-tab-btn ${activeExportTab === 'csv' ? 'active' : ''}`;
+        tabExportPdf.className = `export-tab-btn ${activeExportTab === 'pdf' ? 'active' : ''}`;
+
+        if (activeExportTab === 'json') {
+          exportFormatDesc.textContent =
+            'Structured JSON coordinates with linked 2D room snapshot (visualDocumentation.snapshotDataUrl & linkedSnapshotId):';
+          // Create a clean display version so base64 string doesn't flood scroll unless copied/downloaded, while keeping full data on download
+          const displayCopy = JSON.parse(JSON.stringify(data));
+          if (displayCopy.visualDocumentation && displayCopy.visualDocumentation.snapshotDataUrl) {
+            const len = displayCopy.visualDocumentation.snapshotDataUrl.length;
+            displayCopy.visualDocumentation.snapshotDataUrl =
+              displayCopy.visualDocumentation.snapshotDataUrl.slice(0, 64) +
+              `... [Base64 JPEG Image Linked — ${Math.round(len / 1024)} KB total — Full Data Included in Download]`;
+          }
+          if (displayCopy.visualDocumentation && displayCopy.visualDocumentation.snapshots) {
+            displayCopy.visualDocumentation.snapshots = displayCopy.visualDocumentation.snapshots.map(s => ({
+              ...s,
+              dataUrl: s.dataUrl.slice(0, 48) + '... [Full Base64 Linked]',
+            }));
+          }
+          jsonCodeBox.textContent = JSON.stringify(displayCopy, null, 2);
+        } else if (activeExportTab === 'csv') {
+          exportFormatDesc.textContent =
+            'Spreadsheet & Xactimate-compatible CSV format including Summary Metrics, Wall Segments, and Linked Snapshot Coordinates:';
+          jsonCodeBox.textContent = generateCSVString(data);
+        } else {
+          exportFormatDesc.textContent =
+            'Formatted Forensic PDF Report preview (includes embedded 2D room snapshot, 2D floor plan, and S500 equipment math):';
+          jsonCodeBox.textContent = generatePDFSummaryPreviewText(data);
+        }
+      }
+
+      tabExportJson.addEventListener('click', () => {
+        activeExportTab = 'json';
+        refreshExportModalView();
+      });
+
+      tabExportCsv.addEventListener('click', () => {
+        activeExportTab = 'csv';
+        refreshExportModalView();
+      });
+
+      tabExportPdf.addEventListener('click', () => {
+        activeExportTab = 'pdf';
+        refreshExportModalView();
+      });
+
+      btnExportJson.addEventListener('click', () => {
+        openExportModal('json');
       });
 
       document.getElementById('btn-close-modal').addEventListener('click', () => {
         modalExport.style.display = 'none';
       });
 
-      document.getElementById('btn-copy-json').addEventListener('click', () => {
-        const text = jsonCodeBox.textContent;
-        navigator.clipboard.writeText(text).then(() => {
-          showToast('&check; JSON copied to clipboard!');
+      btnCopyExport.addEventListener('click', () => {
+        const data = generateExportData();
+        const textToCopy =
+          activeExportTab === 'json'
+            ? JSON.stringify(data, null, 2)
+            : activeExportTab === 'csv'
+            ? generateCSVString(data)
+            : generatePDFSummaryPreviewText(data);
+
+        navigator.clipboard.writeText(textToCopy).then(() => {
+          showToast(`&check; ${activeExportTab.toUpperCase()} content copied to clipboard!`);
         });
       });
 
-      document.getElementById('btn-download-json').addEventListener('click', () => {
-        const text = jsonCodeBox.textContent;
+      btnDownloadJson.addEventListener('click', () => {
+        if (!primarySnapshot) captureRoomSnapshot(true);
+        const data = generateExportData();
+        const text = JSON.stringify(data, null, 2);
         const blob = new Blob([text], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -2017,29 +3201,66 @@
         a.download = `room-scan-${Date.now()}.json`;
         a.click();
         URL.revokeObjectURL(url);
+        showToast('&check; Downloaded JSON with linked 2D snapshot!');
       });
 
-      // Bridge: Send directly into Restore & Renew parent app or LocalStorage
+      btnDownloadCsv.addEventListener('click', () => {
+        if (!primarySnapshot) captureRoomSnapshot(true);
+        const data = generateExportData();
+        const csvText = generateCSVString(data);
+        const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `room-scan-${Date.now()}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('&check; Downloaded CSV spatial report!');
+      });
+
+      btnExportPdf.addEventListener('click', () => {
+        if (!primarySnapshot) captureRoomSnapshot(true);
+        const data = generateExportData();
+        const reportHtml = generatePrintableReportHTML(data);
+
+        // Notify parent React app if embedded so parent can also handle printing/saving
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage(
+            {
+              type: 'EXPORT_PDF_REPORT',
+              payload: data,
+              reportHtml: reportHtml,
+            },
+            '*'
+          );
+        }
+
+        // Also download printable HTML/PDF report bundle directly so it works even inside sandboxed iframes
+        const blob = new Blob([reportHtml], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `restore-renew-room-report-${Date.now()}.html`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        showToast('&check; Forensic PDF Report generated!');
+      });
+
       function sendToClaimApp() {
+        if (!primarySnapshot) captureRoomSnapshot(true);
         const data = generateExportData();
         localStorage.setItem('restore_renew_last_room_scan', JSON.stringify(data));
 
-        // Post message to parent iframe if embedded
         if (window.parent && window.parent !== window) {
           window.parent.postMessage({
             type: 'ROOM_SCAN_COMPLETED',
             payload: data,
           }, '*');
+        } else {
+          window.location.href = '/';
         }
-
-        showToast('&check; Measurements saved to claim intake!');
-        setTimeout(() => {
-          if (window.parent && window.parent !== window) {
-            window.parent.postMessage({ type: 'CLOSE_SCANNER' }, '*');
-          } else {
-            window.location.href = '/';
-          }
-        }, 800);
+        modalExport.style.display = 'none';
+        showToast('&check; Measurements &amp; 2D Snapshot sent to Emergency Intake!');
       }
 
       btnSendToIntake.addEventListener('click', sendToClaimApp);
@@ -2053,7 +3274,6 @@
         }
       });
 
-      // Help Modal
       btnHelp.addEventListener('click', () => {
         modalHelp.style.display = 'flex';
       });
@@ -2064,24 +3284,21 @@
         modalHelp.style.display = 'none';
       });
 
-      // Start Screen Buttons
       btnStartAR.addEventListener('click', startXRSession);
       btnStartFallback.addEventListener('click', startCameraFallback);
 
-      // Simple Toast Notification
       function showToast(msg) {
         hudGuidanceText.innerHTML = msg;
       }
 
-      // Initialize Three.js scene & check WebXR
       initThreeJS();
       detectCapabilities();
+      renderTopDownMinimap();
 
-      // PWA Service Worker Registration
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
           navigator.serviceWorker.register('/sw.js').catch(err => {
-            console.log('SW registration (standalone mode):', err);
+            console.log('SW registration:', err);
           });
         });
       }

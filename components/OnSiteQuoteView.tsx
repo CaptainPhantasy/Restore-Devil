@@ -655,7 +655,7 @@ AUTHORIZATION STATUS: ${activeQuote.isSigned ? `SIGNED by ${activeQuote.signerNa
                     className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs transition-colors"
                     title="Copy quote text"
                   >
-                    {copiedOutput => (copiedQuote ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />)}
+                    {copiedQuote ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
                   </button>
                   <button
                     type="button"

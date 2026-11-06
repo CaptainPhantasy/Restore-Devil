@@ -89,12 +89,12 @@ const OnboardingModal: React.FC<OnboardingModalProps> = ({
         </div>
 
         <div className="p-8 flex flex-col items-center text-center">
-          <div className="h-28 w-36 overflow-hidden flex items-center justify-center mb-4">
+          <div className="h-32 w-36 pt-2 flex items-center justify-center mb-4">
             <img
               src="/assets/aistudio/IMG_0828_813c32c0.jpeg"
               alt="Restore & Renew Logo"
               referrerPolicy="no-referrer"
-              className="h-full w-full object-contain scale-125"
+              className="h-full w-full object-contain translate-y-1"
             />
           </div>
 
