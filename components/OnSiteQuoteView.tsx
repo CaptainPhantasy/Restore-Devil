@@ -1,3 +1,4 @@
+import { createUtterance, appSpeech } from '../services/speechService';
 import React, { useState, useRef, useEffect } from 'react';
 import {
   FileText,
@@ -329,21 +330,21 @@ AUTHORIZATION STATUS: ${activeQuote.isSigned ? `SIGNED by ${activeQuote.signerNa
   };
 
   const handleToggleReadAloud = () => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window) || !activeQuote) return;
+    if (typeof window === 'undefined' || !activeQuote) return;
     if (isSpeaking) {
-      window.speechSynthesis.cancel();
+      appSpeech.cancel();
       setIsSpeaking(false);
       return;
     }
 
-    window.speechSynthesis.cancel();
+    appSpeech.cancel();
     const cleanText = `Emergency mitigation quote for ${activeQuote.customerName}. Recommended total is $${activeQuote.recommendedTotal}. Estimated insurance carrier portion is $${activeQuote.estimatedCarrierPortion}. Your deductible responsibility is $${activeQuote.estimatedHomeownerPortion}. Summary: ${activeQuote.plainEnglishSummary}`;
-    const utterance = new SpeechSynthesisUtterance(cleanText);
+    const utterance = createUtterance(cleanText);
     utterance.rate = 1.0;
     utterance.onend = () => setIsSpeaking(false);
     utterance.onerror = () => setIsSpeaking(false);
     setIsSpeaking(true);
-    window.speechSynthesis.speak(utterance);
+    appSpeech.speak(utterance);
   };
 
   const handleDeleteActiveQuote = () => {

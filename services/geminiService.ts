@@ -1,3 +1,4 @@
+import { aiFetch, currentAISettings } from './aiSettingsService';
 import {
   GroundingChunk,
   TranslationResult,
@@ -93,7 +94,7 @@ export const translateClinicalNotes = async (
   learnedRules?: string[]
 ): Promise<TranslationResult> => {
   try {
-    const response = await fetch("/api/gemini/translate", {
+    const response = await aiFetch("/api/gemini/translate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -125,14 +126,15 @@ export const runMockAudit = async (
   learnedRules?: string[]
 ): Promise<MockAuditResult> => {
   try {
-    const response = await fetch("/api/gemini/audit", {
+    const response = await aiFetch("/api/gemini/audit", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ clinicalNote, standardConfig, learnedRules }),
     });
 
     if (!response.ok) {
-      throw new Error(`Audit failed with status ${response.status}`);
+      const data = await response.json();
+      throw new Error(data.error || `Audit failed with status ${response.status}`);
     }
 
     return (await response.json()) as MockAuditResult;
@@ -140,7 +142,7 @@ export const runMockAudit = async (
     console.error("Audit error:", error);
     throw {
       riskScore: "HIGH",
-      auditorFeedback: "System error during carrier audit. Verify moisture baselines and IICRC citations manually.",
+      auditorFeedback: error instanceof Error ? error.message : "System error during carrier audit. Verify moisture baselines and IICRC citations manually.",
       missingCriteria: ["Manual verification required"],
     };
   }
@@ -151,20 +153,21 @@ export const runMockAudit = async (
  */
 export const fetchDMEGuidelines = async (dmeKeyword: string, standard?: string): Promise<string[]> => {
   try {
-    const response = await fetch("/api/gemini/guidelines", {
+    const response = await aiFetch("/api/gemini/guidelines", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ dmeKeyword, standard }),
     });
 
     if (!response.ok) {
-      throw new Error(`Guidelines request failed with status ${response.status}`);
+      const error = await response.json();
+      throw new Error(error.error || `Guidelines request failed with status ${response.status}`);
     }
 
     return (await response.json()) as string[];
   } catch (error) {
     console.error("Guideline fetch error:", error);
-    return ["Unable to load live IICRC guidelines. Please verify manually."];
+    return [error instanceof Error ? error.message : "Unable to load live IICRC guidelines. Please verify manually."];
   }
 };
 
@@ -178,7 +181,7 @@ export const analyzeCarrierDocument = async (payload: {
   textContent?: string;
   outcomeHint?: 'ACCEPTANCE' | 'REJECTION' | 'AUTO';
 }): Promise<Omit<LearnedCarrierDocument, 'id' | 'timestamp' | 'fileName' | 'fileType'>> => {
-  const response = await fetch("/api/gemini/learn-document", {
+  const response = await aiFetch("/api/gemini/learn-document", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -208,7 +211,7 @@ export const sendChatMessage = async (
   standardConfig?: StandardConfig
 ) => {
   try {
-    const response = await fetch("/api/gemini/chat", {
+    const response = await aiFetch("/api/gemini/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ history, newMessage, standardConfig }),
@@ -249,6 +252,7 @@ export const connectLiveSession = async (
   return new Promise<LiveSessionController>((resolve, reject) => {
     const ws = new WebSocket(wsUrl);
     let resolved = false;
+    ws.onopen = () => ws.send(JSON.stringify({ type: 'configure', aiSettings: currentAISettings() }));
 
     const controller: LiveSessionController = {
       sendRealtimeInput: (input) => {
@@ -298,6 +302,7 @@ export const connectLiveSession = async (
     };
 
     ws.onclose = () => {
+      if (!resolved) { resolved = true; reject(new Error('Voice connection closed before initialization.')); }
       onClose();
     };
 
@@ -347,7 +352,7 @@ export const generateOnSiteQuote = async (payload: {
   rooms?: any[];
   learnedRules?: string[];
 }): Promise<HomeownerQuote> => {
-  const response = await fetch('/api/gemini/onsite-quote', {
+  const response = await aiFetch('/api/gemini/onsite-quote', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
@@ -375,7 +380,7 @@ export const predictCarrierApprovalProbability = async (
   standardConfig?: StandardConfig,
   learnedRules?: string[]
 ): Promise<CarrierApprovalScore> => {
-  const response = await fetch('/api/gemini/carrier-approval-probability', {
+  const response = await aiFetch('/api/gemini/carrier-approval-probability', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ quoteOrScopeText, standardConfig, learnedRules }),
@@ -403,7 +408,7 @@ export const generateAdjusterPlaybook = async (
   standardConfig?: StandardConfig,
   learnedRules?: string[]
 ): Promise<DevilsAdvocatePlaybook> => {
-  const response = await fetch('/api/gemini/adjuster-playbook', {
+  const response = await aiFetch('/api/gemini/adjuster-playbook', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ quoteOrScopeText, standardConfig, learnedRules }),
@@ -433,7 +438,7 @@ export const sendDevilsAdvocateMessage = async (
   onStreamChunk?: (text: string) => void,
   standardConfig?: StandardConfig
 ) => {
-  const response = await fetch('/api/gemini/devils-advocate-chat', {
+  const response = await aiFetch('/api/gemini/devils-advocate-chat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ history, newMessage, quoteSummary, standardConfig }),
@@ -451,7 +456,7 @@ export const analyzeRoomDamage = async (payload: {
   image?: ImageAttachment;
   standardConfig?: StandardConfig;
 }): Promise<Partial<RoomIntakeItem>> => {
-  const response = await fetch('/api/gemini/analyze-room-damage', {
+  const response = await aiFetch('/api/gemini/analyze-room-damage', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({

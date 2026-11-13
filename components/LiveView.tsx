@@ -153,6 +153,7 @@ const LiveView: React.FC = () => {
         },
         (err) => {
             console.error(err);
+            window.dispatchEvent(new CustomEvent('ai-error', { detail: err.message }));
             setStatus('error');
             handleDisconnect();
         },

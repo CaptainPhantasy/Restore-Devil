@@ -22,3 +22,12 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Provider credentials
+.env
+.env.*
+!.env.example
+
+# Test artifacts
+test-results/
+playwright-report/

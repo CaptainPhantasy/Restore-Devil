@@ -1,3 +1,4 @@
+import { createUtterance, appSpeech } from '../services/speechService';
 import React, { useState, useEffect } from 'react';
 import {
   HistoryItem,
@@ -286,23 +287,23 @@ const ComplianceDashboardView: React.FC<ComplianceDashboardViewProps> = ({
   };
 
   const handleReadDashboardSummary = () => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    if (typeof window === 'undefined') return;
     if (isSpeakingSummary) {
-      window.speechSynthesis.cancel();
+      appSpeech.cancel();
       setIsSpeakingSummary(false);
       return;
     }
-    window.speechSynthesis.cancel();
+    appSpeech.cancel();
     const summaryText = `Compliance Dashboard Summary. You have ${totalClaims} saved restoration scopes. ${lowRiskCount} scopes are rated Low Denial Risk and ready for carrier submission. ${
       mediumRiskCount + highRiskCount
     } scopes have missing baseline criteria that you can fix with one click. Your Carrier Vault currently enforces ${totalRulesCount} learned compliance rules across ${
       learnedDocs.length
     } carrier documents.`;
-    const utterance = new SpeechSynthesisUtterance(summaryText);
+    const utterance = createUtterance(summaryText);
     utterance.onend = () => setIsSpeakingSummary(false);
     utterance.onerror = () => setIsSpeakingSummary(false);
     setIsSpeakingSummary(true);
-    window.speechSynthesis.speak(utterance);
+    appSpeech.speak(utterance);
   };
 
   return (
