@@ -56,7 +56,10 @@ export class AppSpeechRecognition {
   private recording = false;
   private timer?: ReturnType<typeof setTimeout>;
   private disposed = false;
+  private generation = 0;
   async start() {
+    if (this.recording || this.native) return;
+    const session = ++this.generation;
     this.disposed = false;
     if (!currentAISettings()?.models.stt.connectionId) {
       const Native = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
@@ -67,32 +70,34 @@ export class AppSpeechRecognition {
     }
     this.recording = true;
     try {
-      this.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (!this.recording) { this.stream.getTracks().forEach(t => t.stop()); return; }
-      this.recorder = new MediaRecorder(this.stream);
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!this.recording || session !== this.generation) { stream.getTracks().forEach(t => t.stop()); return; }
+      this.stream = stream;
+      const recorder = this.recorder = new MediaRecorder(stream);
       const chunks: Blob[] = [];
       this.recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
       this.recorder.onstop = async () => {
+        stream.getTracks().forEach(t => t.stop());
+        if (this.disposed || session !== this.generation) return;
         clearTimeout(this.timer);
-        this.stream?.getTracks().forEach(t => t.stop());
-        if (this.disposed) return;
+        this.recording = false;
         try {
-          const blob = new Blob(chunks, { type: this.recorder!.mimeType });
+          const blob = new Blob(chunks, { type: recorder.mimeType });
           const bytes = new Uint8Array(await blob.arrayBuffer());
           let binary = '';
           for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
           const response = await aiFetch('/api/ai/transcribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ audio: btoa(binary), mimeType: blob.type }) });
           if (!response.ok) throw new Error((await response.json()).error || 'Transcription failed.');
           const { text } = await response.json();
-          if (this.disposed) return;
+          if (this.disposed || session !== this.generation) return;
           const result: any = [{ transcript: text }]; result.isFinal = true;
           this.onresult?.({ resultIndex: 0, results: [result] });
           this.onend?.();
-        } catch (e) { if (!this.disposed) this.fail(e); }
+        } catch (e) { if (!this.disposed && session === this.generation) this.fail(e); }
       };
       this.recorder.start();
       this.timer = setTimeout(() => this.stop(), 60000);
-    } catch (e) { this.fail(e); }
+    } catch (e) { if (!this.disposed && session === this.generation) this.fail(e); }
   }
   stop() {
     this.recording = false;
@@ -102,6 +107,7 @@ export class AppSpeechRecognition {
   }
   abort() { this.disposed = true; this.stop(); this.stream?.getTracks().forEach(t => t.stop()); }
   private fail(error: unknown) {
+    this.recording = false;
     this.stream?.getTracks().forEach(t => t.stop());
     window.dispatchEvent(new CustomEvent('ai-error', { detail: error instanceof Error ? error.message : 'Dictation failed.' }));
     this.onerror?.(error); this.onend?.();
