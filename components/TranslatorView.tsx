@@ -1,3 +1,4 @@
+import { createUtterance, appSpeech, AppSpeechRecognition } from '../services/speechService';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   translateClinicalNotes,
@@ -256,20 +257,20 @@ const TranslatorView: React.FC<TranslatorViewProps> = ({
   };
 
   const handleToggleSpeech = () => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window) || !result?.text) return;
+    if (typeof window === 'undefined' || !result?.text) return;
     if (isSpeaking) {
-      window.speechSynthesis.cancel();
+      appSpeech.cancel();
       setIsSpeaking(false);
       return;
     }
-    window.speechSynthesis.cancel();
+    appSpeech.cancel();
     const cleanText = result.text.replace(/[#*_`~>-]/g, ' ');
-    const utterance = new SpeechSynthesisUtterance(cleanText);
+    const utterance = createUtterance(cleanText);
     utterance.rate = 0.98;
     utterance.onend = () => setIsSpeaking(false);
     utterance.onerror = () => setIsSpeaking(false);
     setIsSpeaking(true);
-    window.speechSynthesis.speak(utterance);
+    appSpeech.speak(utterance);
   };
 
   useEffect(() => {
@@ -290,10 +291,9 @@ const TranslatorView: React.FC<TranslatorViewProps> = ({
 
     if (
       typeof window !== 'undefined' &&
-      ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)
+      true
     ) {
-      const SpeechRecognition =
-        (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+      const SpeechRecognition = AppSpeechRecognition;
       recognitionRef.current = new SpeechRecognition();
       recognitionRef.current.continuous = true;
       recognitionRef.current.interimResults = true;
@@ -323,8 +323,9 @@ const TranslatorView: React.FC<TranslatorViewProps> = ({
     }
 
     return () => {
+      recognitionRef.current?.abort?.();
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
+        appSpeech.cancel();
       }
     };
   }, []);
@@ -344,8 +345,8 @@ const TranslatorView: React.FC<TranslatorViewProps> = ({
       setIsListening(false);
     } else {
       setTeachingError(null);
-      recognitionRef.current.start();
       setIsListening(true);
+      recognitionRef.current.start();
     }
   };
 

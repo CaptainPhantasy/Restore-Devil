@@ -1,3 +1,4 @@
+import { createUtterance, appSpeech } from '../services/speechService';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   BatchJobItem,
@@ -420,19 +421,19 @@ const BatchProcessorView: React.FC<BatchProcessorViewProps> = ({
   };
 
   const handleSpeak = (id: string, text: string) => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    if (typeof window === 'undefined') return;
     if (speakingId === id) {
-      window.speechSynthesis.cancel();
+      appSpeech.cancel();
       setSpeakingId(null);
       return;
     }
-    window.speechSynthesis.cancel();
+    appSpeech.cancel();
     const cleanText = text.replace(/[*#_`-]/g, ' ');
-    const utterance = new SpeechSynthesisUtterance(cleanText);
+    const utterance = createUtterance(cleanText);
     utterance.onend = () => setSpeakingId(null);
     utterance.onerror = () => setSpeakingId(null);
     setSpeakingId(id);
-    window.speechSynthesis.speak(utterance);
+    appSpeech.speak(utterance);
   };
 
   const pendingCount = items.filter(

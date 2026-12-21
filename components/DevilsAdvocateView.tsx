@@ -1,3 +1,4 @@
+import { createUtterance, appSpeech } from '../services/speechService';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Swords,
@@ -238,20 +239,20 @@ export const DevilsAdvocateView: React.FC<DevilsAdvocateViewProps> = ({
   };
 
   const handleToggleSpeech = () => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window) || !playbook?.recommendedVerbatimScript) return;
+    if (typeof window === 'undefined' || !playbook?.recommendedVerbatimScript) return;
     if (isSpeaking) {
-      window.speechSynthesis.cancel();
+      appSpeech.cancel();
       setIsSpeaking(false);
       return;
     }
 
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(playbook.recommendedVerbatimScript);
+    appSpeech.cancel();
+    const utterance = createUtterance(playbook.recommendedVerbatimScript);
     utterance.rate = 0.98;
     utterance.onend = () => setIsSpeaking(false);
     utterance.onerror = () => setIsSpeaking(false);
     setIsSpeaking(true);
-    window.speechSynthesis.speak(utterance);
+    appSpeech.speak(utterance);
   };
 
   return (
