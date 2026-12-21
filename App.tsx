@@ -1,3 +1,4 @@
+import AISettingsModal from './components/AISettingsModal';
 import React, { useState, useEffect } from 'react';
 import TranslatorView from './components/TranslatorView';
 import BatchProcessorView from './components/BatchProcessorView';
@@ -41,6 +42,13 @@ import {
 } from 'lucide-react';
 
 const App: React.FC = () => {
+  const [showAISettings, setShowAISettings] = useState(false);
+  const [aiError, setAIError] = useState('');
+  useEffect(() => {
+    const handler = (event: Event) => setAIError((event as CustomEvent<string>).detail);
+    window.addEventListener('ai-error', handler);
+    return () => window.removeEventListener('ai-error', handler);
+  }, []);
   const [mode, setMode] = useState<AppMode>(() => {
     const saved = getLastMode();
     if (saved && Object.values(AppMode).includes(saved as AppMode)) {
@@ -168,6 +176,8 @@ const App: React.FC = () => {
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+      {aiError && <div role="alert" className="bg-red-50 text-red-900 p-3 flex justify-between gap-4"><span>{aiError}</span><button onClick={() => setAIError('')} aria-label="Dismiss AI error">Dismiss</button></div>}
+      {showAISettings && <AISettingsModal onClose={() => setShowAISettings(false)} />}
       {/* Interactive Product Tour Modal (User-Initiated) */}
       {showOnboarding && (
         <OnboardingModal
@@ -282,6 +292,7 @@ const App: React.FC = () => {
 
           {/* Zone 3: Offline Sync Status Badge + Accessibility + Quick Tour */}
           <div className="flex items-center gap-2 shrink-0">
+            <button type="button" onClick={() => setShowAISettings(true)} className="px-3 py-2 rounded-lg border border-slate-300 text-xs font-semibold">AI settings</button>
             {/* Live Offline Sync Status Indicator */}
             <button
               type="button"

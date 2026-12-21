@@ -1,4 +1,7 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
+dotenv.config({ path: ['.env.local', '.env'] });
+import { defaults, validateSettings, getFeatureClient, googleClient } from './server/ai/provider';
+import { startSpeechPipeline, transcribe, synthesize } from './server/ai/speech';
 import express from 'express';
 import http from 'http';
 import path from 'path';
@@ -9,21 +12,6 @@ import type { LiveServerMessage, GenerateContentResponse } from '@google/genai';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-
-function getAiClient(): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    throw new Error('GEMINI_API_KEY is not configured on the server.');
-  }
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
-      },
-    },
-  });
-}
 
 const STANDARD_INSTRUCTIONS: Record<string, string> = {
   S500: `Primary Standard: **ANSI/IICRC S500 Standard for Professional Water Damage Restoration**.
@@ -135,11 +123,31 @@ async function startServer() {
 
   app.use(express.json({ limit: '50mb' }));
 
+  app.get('/api/ai/defaults', (_req, res) => res.json(defaults()));
+  app.post('/api/ai/validate', (req, res) => {
+    try { validateSettings(req.body.aiSettings); res.json({ valid: true }); }
+    catch (error) { res.status(400).json({ error: error instanceof Error ? error.message : 'Invalid AI settings.' }); }
+  });
+  app.post('/api/ai/transcribe', async (req, res) => {
+    try {
+      const settings = validateSettings(req.body.aiSettings);
+      if (typeof req.body.audio !== 'string' || req.body.audio.length > 20_000_000) throw new Error('Audio is missing or exceeds the 15 MB limit.');
+      res.json({ text: await transcribe(settings, Buffer.from(req.body.audio, 'base64'), req.body.mimeType) });
+    } catch (error) { res.status(400).json({ error: error instanceof Error ? error.message : 'Transcription failed.' }); }
+  });
+  app.post('/api/ai/speak', async (req, res) => {
+    try {
+      const settings = validateSettings(req.body.aiSettings);
+      if (typeof req.body.text !== 'string' || !req.body.text.trim() || req.body.text.length > 12000) throw new Error('Speech text must contain 1–12,000 characters.');
+      res.type('audio/mpeg').send(await synthesize(settings, req.body.text, 'mp3'));
+    } catch (error) { res.status(400).json({ error: error instanceof Error ? error.message : 'Speech synthesis failed.' }); }
+  });
+
   // 1. Translate Field Technician Notes (Streaming via SSE)
   app.post('/api/gemini/translate', async (req, res) => {
     try {
       const { input, image, evvMetadata, standardConfig, learnedRules } = req.body;
-      const ai = getAiClient();
+      const ai = getFeatureClient('translate', req.body);
 
       const parts: Array<Record<string, unknown>> = [{ text: input || '' }];
 
@@ -165,7 +173,6 @@ async function startServer() {
       const systemInstruction = buildTranslatorSystemInstruction(standardConfig, learnedRules);
 
       const streamResponse = await ai.models.generateContentStream({
-        model: 'gemini-3.8-flash',
         contents: { parts },
         config: {
           systemInstruction,
@@ -199,7 +206,7 @@ async function startServer() {
   app.post('/api/gemini/audit', async (req, res) => {
     try {
       const { clinicalNote, standardConfig, learnedRules } = req.body;
-      const ai = getAiClient();
+      const ai = getFeatureClient('audit', req.body);
 
       const stdLabel = standardConfig?.standard || 'S500';
       const jurLabel = standardConfig?.policyJurisdiction || 'IN_HO3';
@@ -209,7 +216,6 @@ async function startServer() {
           : '';
 
       const response = await ai.models.generateContent({
-        model: 'gemini-3.8-flash',
         contents: `Audit this property restoration scope narrative under ANSI/IICRC ${stdLabel} and ${jurLabel} homeowner insurance standards for claim denial or line-item reduction risks:${rulesContext}\n\nDocumentation Draft:\n${clinicalNote}`,
         config: {
           systemInstruction: AUDIT_SYSTEM_INSTRUCTION,
@@ -235,6 +241,7 @@ async function startServer() {
     } catch (error: unknown) {
       console.error('Audit API error:', error);
       res.status(500).json({
+        error: error instanceof Error ? error.message : 'Audit request failed.',
         riskScore: 'HIGH',
         auditorFeedback: 'System error during carrier audit. Verify moisture baselines and IICRC citations manually.',
         missingCriteria: ['Manual verification of psychrometric and containment logs required'],
@@ -246,11 +253,10 @@ async function startServer() {
   app.post('/api/gemini/guidelines', async (req, res) => {
     try {
       const { dmeKeyword, standard } = req.body;
-      const ai = getAiClient();
+      const ai = getFeatureClient('guidelines', req.body);
       const stdName = standard || 'ANSI/IICRC S500 / S520';
 
       const response = await ai.models.generateContent({
-        model: 'gemini-3.8-flash',
         contents: `Identify the mandatory ${stdName} and homeowner property insurance documentation requirements for justifying: ${dmeKeyword}.
       
       Return a simple JSON Array of 4 to 6 strings. Each string must be a concise, mandatory field documentation criterion (e.g., "Record unaffected Dry Standard WME % alongside affected readings").
@@ -270,7 +276,7 @@ async function startServer() {
       res.json(parsed);
     } catch (error: unknown) {
       console.error('Guidelines API error:', error);
-      res.json(['Unable to load live IICRC guidelines. Verify moisture and psychrometric logs manually.']);
+      res.status(400).json({ error: error instanceof Error ? error.message : 'Live guideline lookup failed.' });
     }
   });
 
@@ -278,7 +284,7 @@ async function startServer() {
   app.post('/api/gemini/learn-document', async (req, res) => {
     try {
       const { fileName, mimeType, base64Data, textContent, outcomeHint } = req.body;
-      const ai = getAiClient();
+      const ai = getFeatureClient('learn-document', req.body);
 
       const parts: Array<Record<string, unknown>> = [];
 
@@ -301,7 +307,6 @@ Task: Perform recursive compliance learning from this carrier acceptance/approva
       parts.push({ text: promptText });
 
       const response = await ai.models.generateContent({
-        model: 'gemini-3.8-flash',
         contents: { parts },
         config: {
           responseMimeType: 'application/json',
@@ -339,7 +344,7 @@ Task: Perform recursive compliance learning from this carrier acceptance/approva
   app.post('/api/gemini/chat', async (req, res) => {
     try {
       const { history, newMessage, standardConfig } = req.body;
-      const ai = getAiClient();
+      const ai = getFeatureClient('chat', req.body);
       const activeStd = standardConfig?.standard || 'S500';
 
       res.setHeader('Content-Type', 'text/event-stream');
@@ -347,7 +352,6 @@ Task: Perform recursive compliance learning from this carrier acceptance/approva
       res.setHeader('Connection', 'keep-alive');
 
       const chat = ai.chats.create({
-        model: 'gemini-3.8-flash',
         history: Array.isArray(history) ? history : [],
         config: {
           systemInstruction: `You are the RESTORE & RENEW IICRC & Homeowner Insurance Compliance Assistant (Active Standard Focus: ANSI/IICRC ${activeStd}). Answer questions about ANSI/IICRC S500 (Water), S520 (Mold), S700 (Fire/Smoke), Xactimate/Symbility line-item justifications, psychrometric drying logs, and Indiana homeowner insurance claim documentation requirements. Never give medical advice.`,
@@ -382,7 +386,7 @@ Task: Perform recursive compliance learning from this carrier acceptance/approva
   app.post('/api/gemini/onsite-quote', async (req, res) => {
     try {
       const { customerName, propertyAddress, claimTitle, deductibleAmount, standardConfig, notes, rooms, learnedRules } = req.body;
-      const ai = getAiClient();
+      const ai = getFeatureClient('onsite-quote', req.body);
       const std = standardConfig?.standard || 'S500';
       const jur = standardConfig?.policyJurisdiction || 'IN_HO3';
       const deductible = Number(deductibleAmount) || 1000;
@@ -412,7 +416,6 @@ CRITICAL RULES:
 5. Rate Carrier Approval Probability (0-100%) and identify any vulnerable line items.`;
 
       const response = await ai.models.generateContent({
-        model: 'gemini-3.8-flash',
         contents: prompt,
         config: {
           responseMimeType: 'application/json',
@@ -494,12 +497,11 @@ CRITICAL RULES:
   app.post('/api/gemini/carrier-approval-probability', async (req, res) => {
     try {
       const { quoteOrScopeText, standardConfig, learnedRules } = req.body;
-      const ai = getAiClient();
+      const ai = getFeatureClient('carrier-approval-probability', req.body);
       const std = standardConfig?.standard || 'S500';
       const jur = standardConfig?.policyJurisdiction || 'IN_HO3';
 
       const response = await ai.models.generateContent({
-        model: 'gemini-3.8-flash',
         contents: `Evaluate this restoration quote / scope for Carrier Approval Probability under ANSI/IICRC ${std} and ${jur} standards:
 ${Array.isArray(learnedRules) && learnedRules.length > 0 ? `\nCarrier Historical Rules:\n${learnedRules.join('\n')}` : ''}
 
@@ -547,7 +549,7 @@ Provide:
   app.post('/api/gemini/adjuster-playbook', async (req, res) => {
     try {
       const { quoteOrScopeText, standardConfig, learnedRules } = req.body;
-      const ai = getAiClient();
+      const ai = getFeatureClient('adjuster-playbook', req.body);
       const std = standardConfig?.standard || 'S500';
       const jur = standardConfig?.policyJurisdiction || 'IN_HO3';
 
@@ -568,7 +570,6 @@ For each objection:
 - dangerLevel: 'CRITICAL' | 'MODERATE' | 'LOW'`;
 
       const response = await ai.models.generateContent({
-        model: 'gemini-3.8-flash',
         contents: prompt,
         config: {
           responseMimeType: 'application/json',
@@ -612,7 +613,7 @@ For each objection:
   app.post('/api/gemini/devils-advocate-chat', async (req, res) => {
     try {
       const { history, newMessage, quoteSummary, standardConfig } = req.body;
-      const ai = getAiClient();
+      const ai = getFeatureClient('devils-advocate-chat', req.body);
       const std = standardConfig?.standard || 'S500';
 
       res.setHeader('Content-Type', 'text/event-stream');
@@ -633,7 +634,6 @@ YOUR ROLE & RULES:
 4. Keep responses punchy, realistic, professional, and conversational.`;
 
       const chat = ai.chats.create({
-        model: 'gemini-3.8-flash',
         history: Array.isArray(history) ? history : [],
         config: { systemInstruction },
       });
@@ -664,7 +664,7 @@ YOUR ROLE & RULES:
   app.post('/api/gemini/analyze-room-damage', async (req, res) => {
     try {
       const { roomName, fieldNotes, image, standardConfig } = req.body;
-      const ai = getAiClient();
+      const ai = getFeatureClient('analyze-room-damage', req.body);
       const std = standardConfig?.standard || 'S500';
 
       const parts: Array<Record<string, unknown>> = [];
@@ -689,7 +689,6 @@ Task:
       });
 
       const response = await ai.models.generateContent({
-        model: 'gemini-3.8-flash',
         contents: { parts },
         config: {
           responseMimeType: 'application/json',
@@ -753,6 +752,32 @@ RULES:
 4. Once you have sufficient details, say: "I have enough information. Here is your synthesized IICRC insurance narrative:" and then dictate the full, formal IICRC-compliant scope paragraph clearly so it can be transcribed.`;
     }
 
+    let settings;
+    try {
+      settings = await new Promise<ReturnType<typeof validateSettings>>((resolve, reject) => {
+        const timer = setTimeout(() => { reject(new Error('Voice setup timed out.')); clientWs.close(); }, 10000);
+        clientWs.once('close', () => { clearTimeout(timer); reject(new Error('Voice connection closed.')); });
+        clientWs.once('message', raw => {
+          clearTimeout(timer);
+          try {
+            const message = JSON.parse(raw.toString());
+            if (message.type !== 'configure') throw new Error('Voice setup message required.');
+            resolve(validateSettings(message.aiSettings));
+          } catch (error) { reject(error); }
+        });
+      });
+      if (settings.voiceMode === 'speech-pipeline') {
+        startSpeechPipeline(clientWs, settings, systemInstruction);
+        return;
+      }
+    } catch (error) {
+      if (clientWs.readyState === WebSocket.OPEN) {
+        clientWs.send(JSON.stringify({ type: 'error', message: error instanceof Error ? error.message : 'Invalid voice settings.' }));
+        clientWs.close();
+      }
+      return;
+    }
+
     let liveSession: Awaited<ReturnType<GoogleGenAI['live']['connect']>> | null = null;
     const pendingAudioPayloads: Array<{ data: string; mimeType: string }> = [];
 
@@ -792,9 +817,10 @@ RULES:
     });
 
     try {
-      const ai = getAiClient();
+      const google = settings.connections.find(c => c.id === 'google' && c.provider === 'google');
+      const ai = googleClient(google?.apiKey);
       const session = await ai.live.connect({
-        model: 'gemini-3.8-live',
+        model: settings.googleLiveModel,
         config: {
           systemInstruction,
           responseModalities: [Modality.AUDIO],
@@ -887,6 +913,7 @@ RULES:
         },
       });
 
+      if (clientWs.readyState !== WebSocket.OPEN) { session.close(); return; }
       liveSession = session;
 
       while (pendingAudioPayloads.length > 0) {

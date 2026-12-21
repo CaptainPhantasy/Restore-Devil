@@ -7,11 +7,14 @@
     "dev": "tsx server.ts",
     "build": "vite build",
     "lint": "tsc --noEmit",
-    "start": "node server.ts",
-    "preview": "vite preview"
+    "start": "tsx server.ts",
+    "preview": "vite preview",
+    "test": "tsx --test tests/*.test.ts",
+    "test:browser": "playwright test"
   },
   "dependencies": {
     "@google/genai": "^2.32.0",
+    "ajv": "^8.20.0",
     "dotenv": "^18.0.9",
     "express": "^5.3.0",
     "lucide-react": "^0.564.0",
@@ -21,6 +24,7 @@
     "ws": "^8.22.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.0",
     "@types/express": "^5.0.6",
     "@types/node": "^22.14.0",
     "@types/ws": "^8.18.2",
